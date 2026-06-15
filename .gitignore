@@ -1,0 +1,25 @@
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+secrets/
+
+# Local data and outputs
+data/raw/
+data/gold/
+data/catalog.csv
+data/splits.json
+data/synth/
+preds/
+models/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# OS
+.DS_Store
