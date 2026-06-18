@@ -1,0 +1,27 @@
+[project]
+name = "rxreader"
+version = "0.1.0"
+description = "Read handwritten Indian prescriptions into structured medicine lines"
+readme = "README.md"
+authors = [
+    { name = "Shaurya Shakya", email = "iiitianshauryashakya8055@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "albumentations>=2.0.8",
+    "google-genai>=3.9.0",
+    "gradio>=6.33.0",
+    "imagehash>=5.0.3",
+    "pillow>=13.0.0",
+    "pydantic>=2.14.4",
+    "rapidfuzz>=3.14.7",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.9,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
