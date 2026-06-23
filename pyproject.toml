@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Read handwritten Indian prescriptions into structured medicine lines"
 readme = "README.md"
 authors = [
-    { name = "Shaurya Shakya", email = "iiitianshauryashakya8055@gmail.com" }
+    { name = "SHAURYA SHAKYA", email = "148558467+shaurya-8055@users.noreply.github.com" }
 ]
 requires-python = ">=3.12"
 dependencies = [
