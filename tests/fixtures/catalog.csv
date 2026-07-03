@@ -1,0 +1,16 @@
+id,name,composition,brand,dosageForm,strength,sellingPrice,drugSchedule,prescriptionRequired,stock
+p01,Dolo 650,Paracetamol,Micro Labs,tablet,650mg,3200,NA,f,120
+p02,Dolo 500,Paracetamol,Micro Labs,tablet,500mg,2700,NA,f,80
+p03,Paracip 650,Paracetamol,Cipla,tablet,650 mg,2400,NA,f,60
+p04,Pyrigesic 650,Paracetamol,Zydus,tablet,650mg,1900,NA,f,0
+p05,Augmentin 625,Amoxicillin + Clavulanic Acid,GSK,tablet,625mg,22000,H,t,40
+p06,Mox 500,Amoxicillin,Ranbaxy,capsule,500mg,9000,H,t,50
+p07,Pan 40,Pantoprazole,Alkem,tablet,40mg,15000,H,t,70
+p08,Pantocid 40,Pantoprazole,Sun,tablet,40mg,13500,H,t,30
+p09,Alprax 0.25,Alprazolam,Torrent,tablet,0.25mg,4800,H1,t,25
+p10,Morphine Sulphate,Morphine,,injection,10mg,12000,X,t,5
+p11,Ointment Soothe,,,ointment,,5500,NA,f,15
+p12,Cetzine,Cetirizine,Glenmark,tablet,10mg,3000,NA,f,90
+p13,Azithral 500,Azithromycin,Alembic,tablet,500mg,11800,H,t,35
+p14,Benadryl,Diphenhydramine,Johnson,syrup,12.5mg/5ml,9500,NA,f,20
+p15,Metformin SR,Metformin,USV,tablet,500mg,3500,H,1,45
