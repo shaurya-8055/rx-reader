@@ -1,0 +1,96 @@
+from pathlib import Path
+
+import pytest
+
+from rxreader.catalog import Catalog
+from rxreader.rules import Interaction, apply_rules, load_interactions, load_no_substitute
+from rxreader.schema import LineResult, Product, RxLine
+
+RULES = Path(__file__).parent.parent / "data" / "rules"
+
+
+def _prod(pid, comp, price=1000, schedule="NA", strength="10mg"):
+    return Product(id=pid, name=pid, composition=comp, brand=None, dosage_form="tablet", strength=strength,
+                   selling_price_paise=price, drug_schedule=schedule, prescription_required=False, stock=5)
+
+
+def _line(product):
+    return LineResult(extracted=RxLine(drug="x"), product=product, match_score=90, confidence=0.9,
+                      status="auto", flags=[])
+
+
+def _codes(line):
+    return [f.code for f in line.flags]
+
+
+def test_duplicate_salt_flags_both():
+    a, b = _line(_prod("a", "SaltA + SaltB")), _line(_prod("b", "salta"))
+    out = apply_rules([a, b], Catalog([]), [], set())
+    assert all(_codes(l) == ["DUPLICATE_SALT"] and l.flags[0].severity == "high" for l in out)
+    assert all(l.status == "review" for l in out)
+
+
+def test_interaction_either_order_with_severity_and_source():
+    rule = Interaction("salta", "saltb", "info", "http://example.test/x")
+    for first, second in (("salta", "saltb"), ("saltb", "salta")):
+        out = apply_rules([_line(_prod("a", first)), _line(_prod("b", second))], Catalog([]), [rule], set())
+        for l in out:
+            assert _codes(l) == ["INTERACTION"]
+            assert l.flags[0].severity == "info" and l.flags[0].source_url == "http://example.test/x"
+            assert l.status == "auto"  # info does not force review
+
+
+def test_high_interaction_forces_review():
+    rule = Interaction("salta", "saltb", "high", "http://example.test/x")
+    out = apply_rules([_line(_prod("a", "salta")), _line(_prod("b", "saltb"))], Catalog([]), [rule], set())
+    assert all(l.status == "review" for l in out)
+
+
+@pytest.mark.parametrize("sched,code", [("H1", "SCHEDULE_H1"), ("X", "SCHEDULE_X")])
+def test_schedule_flags(sched, code):
+    out = apply_rules([_line(_prod("a", "salta", schedule=sched))], Catalog([]), [], set())
+    assert _codes(out[0]) == [code] and out[0].flags[0].severity == "high" and out[0].status == "review"
+
+
+def test_substitute_set_unless_no_substitute_salt():
+    pricey, cheap = _prod("pricey", "salta", 2000), _prod("cheap", "salta", 500)
+    cat = Catalog([pricey, cheap])
+    assert apply_rules([_line(pricey)], cat, [], set())[0].substitute.id == "cheap"
+    assert apply_rules([_line(pricey)], cat, [], {"salta"})[0].substitute is None
+
+
+def test_unmatched_and_saltless_lines_untouched():
+    unmatched, saltless = _line(None), _line(_prod("n", None))
+    other = _line(_prod("o", "salta"))
+    out = apply_rules([unmatched, saltless, other], Catalog([]), [], set())
+    assert out[0] == unmatched and out[1] == saltless and out[2] == other
+
+
+def test_input_not_mutated():
+    a, b = _line(_prod("a", "salta")), _line(_prod("b", "salta"))
+    apply_rules([a, b], Catalog([]), [], set())
+    assert a.flags == [] and a.status == "auto"
+
+
+def test_missing_source_rejected(tmp_path):
+    (tmp_path / "i.csv").write_text("salt_a,salt_b,severity,source_url\nSaltA,SaltB,high,\n")
+    (tmp_path / "n.csv").write_text("salt,source_url\nsalta,\n")
+    with pytest.raises(ValueError):
+        load_interactions(tmp_path / "i.csv")
+    with pytest.raises(ValueError):
+        load_no_substitute(tmp_path / "n.csv")
+
+
+def test_bad_severity_rejected(tmp_path):
+    (tmp_path / "i.csv").write_text("salt_a,salt_b,severity,source_url\na,b,low,http://x\n")
+    with pytest.raises(ValueError):
+        load_interactions(tmp_path / "i.csv")
+
+
+def test_loaders_normalise_and_header_only_is_empty(tmp_path):
+    (tmp_path / "i.csv").write_text("salt_a,salt_b,severity,source_url\n SaltA ,SALTB,info,http://x\n")
+    (tmp_path / "n.csv").write_text("salt,source_url\n SaltA ,http://x\n")
+    assert load_interactions(tmp_path / "i.csv") == [Interaction("salta", "saltb", "info", "http://x")]
+    assert load_no_substitute(tmp_path / "n.csv") == {"salta"}
+    assert load_interactions(RULES / "interactions.csv") == []
+    assert load_no_substitute(RULES / "no_substitute.csv") == set()
