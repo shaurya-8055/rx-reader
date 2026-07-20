@@ -1,4 +1,5 @@
 import argparse
+import json
 from pathlib import Path
 
 from rxreader.data.sources import Page, load_split
@@ -18,13 +19,17 @@ def write_gold_templates(pages: list[Page], out: Path) -> int:
             source=page.source,
             lines=[GoldLine(drug=d, generic="") for d in page.known_drugs],
         )
-        path.write_text(gold.model_dump_json(indent=1))
+        # owner sets "labelled": true after filling in every line (zero lines is valid for blank pages)
+        path.write_text(json.dumps({**gold.model_dump(), "labelled": False}, indent=1))
         written += 1
     return written
 
 
 def load_gold(page_id: str, root: Path = Path("data/gold")) -> GoldPage:
-    gold = GoldPage.model_validate_json((root / f"{page_id}.json").read_text())
+    data = json.loads((root / f"{page_id}.json").read_text())
+    if data.pop("labelled", False) is not True:
+        raise ValueError(f"{page_id}: gold file is not marked \"labelled\": true")
+    gold = GoldPage.model_validate(data)
     unlabelled = [l.drug for l in gold.lines if not l.generic.strip()]
     if unlabelled:
         raise ValueError(f"{page_id}: {len(unlabelled)} line(s) have no generic label yet")
