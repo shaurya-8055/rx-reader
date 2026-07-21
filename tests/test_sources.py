@@ -104,6 +104,22 @@ def test_unlabelled_gold_rejected(tmp_path):
     with pytest.raises(ValueError):
         load_gold("p1", out)
     d = json.loads((out / "p1.json").read_text())
+    d["labelled"] = True
+    with pytest.raises(ValueError):  # labelled but generic still empty
+        (out / "p1.json").write_text(json.dumps(d))
+        load_gold("p1", out)
     d["lines"][0]["generic"] = "paracetamol"
     (out / "p1.json").write_text(json.dumps(d))
     assert load_gold("p1", out).lines[0].generic == "paracetamol"
+
+
+def test_zero_line_template_rejected_until_labelled(tmp_path):
+    out = tmp_path / "gold"
+    write_gold_templates([Page("own_a", "own", tmp_path / "x.png", [])], out)
+    with pytest.raises(ValueError):
+        load_gold("own_a", out)
+    d = json.loads((out / "own_a.json").read_text())
+    assert d["labelled"] is False
+    d["labelled"] = True
+    (out / "own_a.json").write_text(json.dumps(d))
+    assert load_gold("own_a", out).lines == []
