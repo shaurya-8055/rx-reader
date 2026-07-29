@@ -83,6 +83,13 @@ def render_page(lines: list[SynthLine], rng: random.Random, fonts: list[Path]) -
     def font(size):
         return ImageFont.truetype(str(path), int(size * rng.uniform(0.9, 1.1)))
 
+    def fit(size, widths, maxw):
+        """Largest font <= size whose rendered strings (measured at that font) fit maxw."""
+        f = ImageFont.truetype(str(path), max(int(size), 8))
+        while f.size > 8 and sum(wf(f) for wf in widths) > maxw:
+            f = ImageFont.truetype(str(path), f.size - 1)
+        return f
+
     draw = ImageDraw.Draw(page)
     draw.text((W // 2, 50), rng.choice(CLINICS), font=font(44), fill=ink, anchor="mm")
     draw.line((40, 90, W - 40, 90), fill=ink, width=2)
@@ -92,24 +99,35 @@ def render_page(lines: list[SynthLine], rng: random.Random, fonts: list[Path]) -
     draw.line((40, 165, W - 40, 165), fill=ink, width=1)
     _ink_text(page, "Rx", font(80), (50, 180), ink, 0.1, rng)
 
-    top, row = 290, min(110, (H - 290 - 40) // max(len(lines), 1))
+    top, row = 290, min(110, (H - 290 - 100) // max(len(lines), 1))
     for i, line in enumerate(lines):
         y = top + i * row + rng.randint(-4, 4)
         slant = rng.uniform(-0.25, 0.1)
         size = min(row * 0.38, 40) * rng.uniform(0.85, 1.1)
         x = 70 + rng.randint(0, 20)
         w = line.written
+        crop_w = 0
         if line.crop:
             crop = Image.open(line.crop.image).convert("RGB")
             h = int(row * 0.45)
             crop = crop.resize((min(380, max(1, round(crop.width * h / crop.height))), h))
+            crop_w = crop.width + 10
+        rest = " ".join(v for k in ("dose", "duration", "instructions") if (v := w[k]))
+        x2 = 110 + rng.randint(0, 25)
+        right = W - 50
+        f1 = fit(
+            size,
+            [lambda f: crop_w + (0 if line.crop else f.getlength(w["drug"])), lambda f: f.getlength(w["strength"]) + 15 if w["strength"] else 0],
+            right - x - 15,
+        )
+        f2 = fit(size, [lambda f: f.getlength(rest)], right - x2)
+        if line.crop:
             box = (x, y + 5, x + crop.width, y + 5 + h)
             page.paste(ImageChops.multiply(page.crop(box), crop), box)
-            x += crop.width + 10
+            x += crop_w
         else:
-            x = _ink_text(page, w["drug"], font(size), (x, y), ink, slant, rng) + 15
+            x = _ink_text(page, w["drug"], f1, (x, y), ink, slant, rng) + 15
         if w["strength"]:
-            x = _ink_text(page, w["strength"], font(size), (x, y), ink, slant, rng) + 15
-        rest = " ".join(v for k in ("dose", "duration", "instructions") if (v := w[k]))
-        _ink_text(page, rest, font(size), (110 + rng.randint(0, 25), y + int(row * 0.42)), ink, slant, rng)
+            _ink_text(page, w["strength"], f1, (x, y), ink, slant, rng)
+        _ink_text(page, rest, f2, (x2, y + int(row * 0.42)), ink, slant, rng)
     return page
