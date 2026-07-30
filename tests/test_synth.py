@@ -83,3 +83,33 @@ def test_render_size(catalog, tmp_path):
     rng = random.Random(3)
     img = phone_photo(render_page(sample_lines(catalog, make_crops(tmp_path), rng, 6), rng, FONTS), rng)
     assert img.mode == "RGB" and max(img.size) <= 1280
+
+
+def _long_lines():
+    from rxreader.schema import RxLine
+    from rxreader.synth.render import SynthLine
+
+    w = {"drug": "Syp. Amoxicillin and Potassium Clavulanate Oral Suspension Forte", "strength": "500 mg/5 ml",
+         "dose": "1-1-1-1", "duration": "for 2 weeks", "instructions": "empty stomach"}
+    return [SynthLine(" ".join(w.values()), RxLine(drug="x"), None, w) for _ in range(12)]
+
+
+def _ink(img):
+    import numpy as np
+
+    g = np.asarray(img.convert("L"))
+    return g < np.median(g) - 70  # darker than the paper, robust to brightness/contrast
+
+
+def test_long_names_not_truncated_on_right():
+    for seed in range(5):
+        img = render_page(_long_lines(), random.Random(seed), FONTS)
+        assert not _ink(img)[:, 900 - 30 :].any()
+
+
+def test_phone_photo_keeps_ink_off_the_edges():
+    for seed in range(30):
+        rng = random.Random(seed)
+        page = render_page(_long_lines(), rng, FONTS)
+        ink = _ink(phone_photo(page, rng))
+        assert ink.any() and not (ink[:8].any() or ink[-8:].any() or ink[:, :8].any() or ink[:, -8:].any())
