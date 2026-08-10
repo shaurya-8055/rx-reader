@@ -18,9 +18,19 @@ def _redact(msg: str) -> str:
 
 def run(pages: list[Page], extract: Callable[[Path], Extraction], out: Path) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
-    done: set[str] = set()
+    done: set[str] = set()  # errored or unparseable (truncated) records are retried
     if out.exists():
-        done = {json.loads(line)["page_id"] for line in out.read_text().splitlines() if line.strip()}
+        text = out.read_text()
+        if text and not text.endswith("\n"):
+            with out.open("a") as f:
+                f.write("\n")  # keep a killed run's partial last line from gluing to the next record
+        for line in text.splitlines():
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if "error" not in rec:
+                done.add(rec["page_id"])
     todo = [p for p in pages if p.page_id not in done]
     errors = 0
     with out.open("a") as f:
@@ -60,7 +70,11 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--raw", type=Path, default=Path("data/raw"))
     args = ap.parse_args(argv)
     if args.extractor == "gemini":
-        from rxreader.extract.gemini import extract_gemini as extract
+        from rxreader.extract.gemini import PRICES, extract_gemini as extract
+
+        model = os.environ.get("RX_GEMINI_MODEL", "gemini-2.5-flash")
+        if model not in PRICES:  # fail fast: don't write N error records for a config problem
+            raise SystemExit(f"no price set in PRICES for model {model!r}; no records written")
     elif args.extractor == "local":
         from rxreader.extract.local import LocalExtractor
 
