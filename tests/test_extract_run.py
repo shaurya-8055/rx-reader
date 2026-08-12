@@ -33,8 +33,8 @@ def test_run_resumes_and_records_errors(tmp_path):
     run(pages[:2], fake, out)
     run(pages, fake, out)
     recs = [json.loads(line) for line in out.read_text().splitlines()]
-    assert [r["page_id"] for r in recs] == ["own_p0", "own_p1", "own_p2"]
-    assert calls == ["p0.jpg", "p1.jpg", "p2.jpg"]  # nothing redone on resume
+    assert [r["page_id"] for r in recs] == ["own_p0", "own_p1", "own_p1", "own_p2"]
+    assert calls == ["p0.jpg", "p1.jpg", "p1.jpg", "p2.jpg"]  # p0 skipped, errored p1 retried
     assert recs[1]["error"] == "RuntimeError: boom"
     assert recs[1]["prescription"] == {"lines": []} and recs[1]["cost_usd"] == 0
     assert recs[0]["prescription"]["lines"][0]["drug"] == "A" and "error" not in recs[0]
@@ -85,3 +85,35 @@ def test_key_never_logged(tmp_path, monkeypatch, capsys):
     recs = [json.loads(line) for line in out.read_text().splitlines()]
     assert recs[0]["cost_usd"] == (1000 * 1.0 + 100 * 2.0) / 1e6
     assert "[REDACTED]" in recs[1]["error"]
+
+
+def test_errored_page_retried_and_truncated_line_tolerated(tmp_path):
+    pages = _pages(tmp_path, 2)
+    out = tmp_path / "o.jsonl"
+    ok = Extraction(Prescription(lines=[]), None, 0.1, 0.0)
+
+    def flaky(image):
+        raise RuntimeError("x")
+
+    run(pages, flaky, out)
+    with out.open("a") as f:
+        f.write('{"page_id": "own_p1", "presc')  # killed mid-write
+    calls = []
+    run(pages, lambda im: calls.append(im.name) or ok, out)
+    assert calls == ["p0.jpg", "p1.jpg"]
+    good = [json.loads(l) for l in out.read_text().splitlines() if l.endswith("}")]
+    assert [r["page_id"] for r in good if "error" not in r] == ["own_p0", "own_p1"]
+    run(pages, flaky, out)  # everything done now: no new calls, no new lines
+    assert len(out.read_text().splitlines()) == 5
+
+
+def test_unpriced_model_main_writes_no_records(tmp_path, monkeypatch):
+    monkeypatch.setenv("RX_GEMINI_MODEL", "unpriced")
+    out = tmp_path / "o.jsonl"
+    try:
+        main(["--extractor", "gemini", "--split", "dev", "--out", str(out)])
+    except SystemExit as e:
+        assert "unpriced" in str(e.code)
+    else:
+        raise AssertionError("expected SystemExit")
+    assert not out.exists()
