@@ -17,6 +17,18 @@ dependencies = [
     "rapidfuzz>=3.14.7",
 ]
 
+[project.optional-dependencies]
+# local VLM inference and QLoRA training (Kaggle); Qwen3-VL needs transformers>=4.57
+train = [
+    "torch>=2.4",
+    "transformers>=4.57",
+    "peft>=0.17",
+    "trl>=0.23",
+    "bitsandbytes>=0.46",
+    "accelerate>=1.0",
+    "datasets>=3.0",
+]
+
 [build-system]
 requires = ["uv_build>=0.12.9,<0.13.0"]
 build-backend = "uv_build"
