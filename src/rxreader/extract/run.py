@@ -78,7 +78,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.extractor == "local":
         from rxreader.extract.local import LocalExtractor
 
-        extract = LocalExtractor(args.adapter)
+        extract = LocalExtractor(adapter=args.adapter)
     else:
         from rxreader.extract.llamacpp import extract_llamacpp as extract
     run(load_split(args.split, splits=args.splits, raw=args.raw), extract, args.out)
