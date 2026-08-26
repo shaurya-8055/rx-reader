@@ -1,10 +1,14 @@
+import json
 import math
 import re
 import time
 from pathlib import Path
 
+from pydantic import ValidationError
+
 from rxreader.extract import Extraction
 from rxreader.extract.prompt import PAGE_INSTRUCTION, SYSTEM_PROMPT, parse_output
+from rxreader.schema import RxLine
 
 # Apache-2.0 (Hugging Face model card); see MODEL_CARD.md
 BASE_MODEL = "Qwen/Qwen3-VL-2B-Instruct"
@@ -13,37 +17,59 @@ MAX_SIDE = 1024
 _DRUG_KEY = re.compile(r'"drug"\s*:\s*"')
 
 
-def _drug_spans(text: str, n: int) -> list[tuple[int, int]] | None:
-    """Character spans of the inner text of the first n "drug" string values, in order."""
-    spans, pos = [], 0
-    for _ in range(n):
-        m = _DRUG_KEY.search(text, pos)
-        if not m:
+_LINES_KEY = re.compile(r'"lines"\s*:\s*\[')
+
+
+def _drug_spans(text: str) -> list[tuple[int, int] | None] | None:
+    """For each raw item of "lines" that validates as RxLine (parse_output's rule): the character span
+    of its "drug" string value's inner text, or None if not found. None overall if the array can't be walked."""
+    m = _LINES_KEY.search(text)
+    if not m:
+        return None
+    dec, pos, out = json.JSONDecoder(), m.end(), []
+    while True:
+        while pos < len(text) and text[pos] in " \t\r\n,":
+            pos += 1
+        if pos >= len(text) or text[pos] == "]":
+            return out
+        try:
+            obj, end = dec.raw_decode(text, pos)
+        except ValueError:
             return None
-        i = m.end()
-        while i < len(text) and text[i] != '"':
-            i += 2 if text[i] == "\\" else 1
-        if i >= len(text) or i == m.end():  # unterminated or empty value
-            return None
-        spans.append((m.end(), i))
-        pos = i + 1
-    return spans
+        try:
+            RxLine.model_validate(obj)
+        except ValidationError:
+            pos = end
+            continue
+        k = _DRUG_KEY.search(text, pos, end)
+        span = None
+        if k:
+            i = k.end()
+            while i < end and text[i] != '"':
+                i += 2 if text[i] == "\\" else 1
+            span = (k.end(), i) if i > k.end() else None
+        out.append(span)
+        pos = end
 
 
 def drug_confidence(tokens: list[str], logprobs: list[float], prescription_json: str) -> list[float]:
-    """Per line: exp(mean logprob) of the tokens inside its "drug" value; zeros if they can't be aligned."""
+    """Per kept line: exp(mean logprob) of the tokens inside its "drug" value; 0.0 where it can't be aligned."""
     n = len(parse_output(prescription_json).lines)
     if "".join(tokens) != prescription_json or len(tokens) != len(logprobs):
         return [0.0] * n
-    spans = _drug_spans(prescription_json, n)
-    if spans is None:
+    spans = _drug_spans(prescription_json)
+    if spans is None or len(spans) != n:
         return [0.0] * n
     ends, total = [], 0
     for t in tokens:
         total += len(t)
         ends.append(total)
     out = []
-    for s, e in spans:
+    for span in spans:
+        if span is None:
+            out.append(0.0)
+            continue
+        s, e = span
         lps = [lp for end, t, lp in zip(ends, tokens, logprobs) if end - len(t) < e and end > s]
         out.append(math.exp(sum(lps) / len(lps)) if lps else 0.0)
     return out

@@ -137,13 +137,20 @@ def main(argv: list[str] | None = None) -> None:
             r=args.rank, lora_alpha=2 * args.rank, lora_dropout=0.05, target_modules=LORA_TARGETS, task_type="CAUSAL_LM"
         ),
     )
+    trainer.model.config.use_cache = True
+    trainer.model.eval()
+    with trainer.model.disable_adapter():  # base model on the same 100 pages, for the go/no-go
+        bp, br, bf = val_f1(trainer.model, processor, args.data)
+    print(f"BASE val-page F1 on 100 pages: precision {bp:.3f} recall {br:.3f} f1 {bf:.3f}")
+    trainer.model.config.use_cache = False
+    trainer.model.train()
     trainer.train()
     trainer.save_model(str(args.out))
     trainer.model.gradient_checkpointing_disable()
     trainer.model.config.use_cache = True
     trainer.model.eval()
     p, r, f = val_f1(trainer.model, processor, args.data)
-    print(f"val-page F1 on 100 pages: precision {p:.3f} recall {r:.3f} f1 {f:.3f}")
+    print(f"FINE-TUNED val-page F1 on 100 pages: precision {p:.3f} recall {r:.3f} f1 {f:.3f}")
     if args.push:
         trainer.model.push_to_hub(args.push, token=os.environ["HF_TOKEN"], private=True)
 

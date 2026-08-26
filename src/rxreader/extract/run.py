@@ -66,6 +66,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--split", choices=["dev", "test"], required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--adapter", type=Path)
+    ap.add_argument("--device", default="cuda", help="local extractor only; use cpu for own pages")
     ap.add_argument("--splits", type=Path, default=Path("data/splits.json"))
     ap.add_argument("--raw", type=Path, default=Path("data/raw"))
     args = ap.parse_args(argv)
@@ -78,7 +79,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.extractor == "local":
         from rxreader.extract.local import LocalExtractor
 
-        extract = LocalExtractor(adapter=args.adapter)
+        extract = LocalExtractor(adapter=args.adapter, device=args.device)
     else:
         from rxreader.extract.llamacpp import extract_llamacpp as extract
     run(load_split(args.split, splits=args.splits, raw=args.raw), extract, args.out)
