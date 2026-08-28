@@ -25,3 +25,9 @@ def test_whitespace_and_escaped_quotes():
 def test_missing_drug_span_gives_zeros():
     text = '{"lines":[{"drug":""}]}'
     assert drug_confidence([text], [-0.1], text) == [0.0]
+
+
+def test_dropped_line_does_not_shift_confidences():
+    toks = ['{"lines":[{"drug":"', 'Bad', '","form":"tabs"},{"drug":"', 'Aa', '"},{"drug":"', 'Bb', '"}]}']
+    text = "".join(toks)
+    assert drug_confidence(toks, [-9.0, -0.1, -9.0, -0.2, -9.0, -0.4, -9.0], text) == [math.exp(-0.2), math.exp(-0.4)]
