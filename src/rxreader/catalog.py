@@ -38,16 +38,18 @@ class Catalog:
     def __init__(self, products: list[Product]):
         self.products = products
 
-    def search(self, query: str, k: int = 5) -> list[tuple[Product, float]]:
+    @staticmethod
+    def score(query: str, p: Product) -> float:
         q = normalize_drug(query)
-        scored = []
-        for p in self.products:
-            scores = [fuzz.WRatio(q, normalize_drug(p.name))]
-            if p.brand:
-                scores.append(fuzz.WRatio(q, normalize_drug(p.brand)))
-            if p.composition:
-                scores.append(fuzz.WRatio(q, p.composition, processor=utils.default_process))
-            scored.append((p, max(scores)))
+        scores = [fuzz.WRatio(q, normalize_drug(p.name))]
+        if p.brand:
+            scores.append(fuzz.WRatio(q, normalize_drug(p.brand)))
+        if p.composition:
+            scores.append(fuzz.WRatio(q, p.composition, processor=utils.default_process))
+        return max(scores)
+
+    def search(self, query: str, k: int = 5) -> list[tuple[Product, float]]:
+        scored = [(p, self.score(query, p)) for p in self.products]
         return sorted(scored, key=lambda t: t[1], reverse=True)[:k]
 
     def cheaper_substitute(self, p: Product) -> Product | None:

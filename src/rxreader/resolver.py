@@ -44,14 +44,7 @@ def resolve(
     """Proposes a product; the caller's rules still decide. Only ids that were shown can be picked."""
     client = client or genai.Client()  # reads GEMINI_API_KEY from the environment itself
     model = os.environ.get("RX_GEMINI_MODEL", "gemini-2.5-flash")
-    shown: dict[str, tuple[Product, float]] = {}
-
-    def remember(results: list[tuple[Product, float]]) -> None:
-        for p, s in results:
-            if p.id not in shown or s > shown[p.id][1]:
-                shown[p.id] = (p, s)
-
-    remember(outcome.candidates)
+    shown = {p.id: p for p, _ in outcome.candidates}  # only these ids may be picked
     first = (
         f"Prescription line: {line.model_dump_json(exclude_none=True)}\n"
         f"Catalog candidates already found: {[_view(p) for p, _ in outcome.candidates]}"
@@ -76,11 +69,18 @@ def resolve(
             args = fc.args or {}
             if fc.name == "pick":
                 pid = args.get("product_id")
-                return shown.get(pid, (None, 0.0)) if pid else (None, 0.0)
+                if pid not in shown:
+                    return None, 0.0
+                # scored against the written line, not the model's own query
+                query = f"{line.drug} {line.strength}" if line.strength else line.drug
+                return shown[pid], catalog.score(query, shown[pid])
             results = catalog.search(str(args.get("query", "")))
-            remember(results)
+            shown.update({p.id: p for p, _ in results})
             out = {"result": [_view(p) for p, _ in results]}
             replies.append(types.Part.from_function_response(name=fc.name, response=out))
-        contents.append(types.Content(role="model", parts=[types.Part(function_call=fc) for fc in fcs]))
+        cands = getattr(resp, "candidates", None)  # keep the model's own turn (thought signatures)
+        model_turn = cands[0].content if cands else types.Content(
+            role="model", parts=[types.Part(function_call=fc) for fc in fcs])
+        contents.append(model_turn)
         contents.append(types.Content(role="user", parts=replies))
     return None, 0.0
