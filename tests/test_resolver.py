@@ -33,8 +33,7 @@ def test_resolver_picks_from_search():
     line, out, cat = _setup()
     client = FakeClient([_call("search_catalog", query="paracetamol 650"), _call("pick", product_id="p02")])
     p, score = resolve(line, out, cat, client=client)
-    best = max(s for q, s in cat.search("paracetamol 650") + out.candidates if q.id == "p02")
-    assert p.id == "p02" and score == best
+    assert p.id == "p02" and score == cat.score("Dolo", p)
     assert client.calls == 2
 
 
@@ -54,3 +53,34 @@ def test_resolver_call_budget():
     client = FakeClient([_call("search_catalog", query="dolo")] * 3 + [_call("pick", product_id="p01")])
     assert resolve(line, out, cat, client=client, max_calls=3) == (None, 0.0)
     assert client.calls == 3
+
+
+def test_pick_scored_against_written_line_not_model_query():
+    from rxreader.extract import Extraction
+    from rxreader.pipeline import run_pipeline
+    from rxreader.schema import Prescription
+
+    line, out, cat = _setup()
+    client = FakeClient([_call("search_catalog", query="Pan 40"), _call("pick", product_id="p07")])
+    p, score = resolve(line, out, cat, client=client)
+    assert p.id == "p07" and score == cat.score("Dolo", p) and score < 60
+    ex = Extraction(Prescription(lines=[line]), None, 0.0, 0.0)
+    (l,) = run_pipeline(ex, cat, [], set(), 0.8, resolver=lambda ln, o, c: resolve(ln, o, c, client=FakeClient(
+        [_call("search_catalog", query="Pan 40"), _call("pick", product_id="p07")]))).lines
+    assert l.status == "review"
+
+
+def test_model_turn_kept_intact():
+    line, out, cat = _setup()
+    turn = SimpleNamespace(role="model", parts=["sig-part"])
+    first = SimpleNamespace(function_calls=_call("search_catalog", query="x").function_calls,
+                            candidates=[SimpleNamespace(content=turn)])
+    seen = []
+
+    class C(FakeClient):
+        def generate_content(self, **kw):
+            seen.append(list(kw["contents"]))
+            return super().generate_content(**kw)
+
+    resolve(line, out, cat, client=C([first, _call("pick", product_id=None)]))
+    assert seen[1][1] is turn
