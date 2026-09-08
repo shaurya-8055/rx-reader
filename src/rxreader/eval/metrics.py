@@ -63,9 +63,15 @@ def bootstrap_ci(
     return vals[int(0.025 * (n - 1))], vals[int(0.975 * (n - 1) + 0.5)]
 
 
+def gold_salts(gold: list[GoldLine]) -> set[str]:
+    return {normalize_salts(g.generic) for g in gold}
+
+
+def is_correct(r: LineResult, salts: set[str]) -> bool:
+    """A line is correct iff its product's salts equal some gold line's salts on the page."""
+    return r.product is not None and normalize_salts(r.product.composition) in salts
+
+
 def unsafe_pass(results: list[LineResult], gold: list[GoldLine]) -> int:
-    gold_salts = {normalize_salts(g.generic) for g in gold}
-    return sum(
-        r.status == "auto" and (r.product is None or normalize_salts(r.product.composition) not in gold_salts)
-        for r in results
-    )
+    salts = gold_salts(gold)
+    return sum(r.status == "auto" and not is_correct(r, salts) for r in results)
