@@ -29,7 +29,7 @@ Stage a copy laid out so the Dockerfile paths resolve at the Space repo root:
 ```
 mkdir -p space/data space/tests/fixtures space/app
 cp -r src space/ && cp -r data/rules space/data/ && cp tests/fixtures/catalog.csv space/tests/fixtures/
-cp app/app.py app/requirements.txt space/app/
+cp app/app.py app/start.sh app/requirements.txt space/app/
 cp app/Dockerfile space/Dockerfile && cp app/README.md space/README.md
 ```
 

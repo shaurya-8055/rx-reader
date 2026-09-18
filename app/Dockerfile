@@ -16,6 +16,8 @@ COPY tests/fixtures/catalog.csv tests/fixtures/catalog.csv
 COPY app/app.py app/app.py
 
 EXPOSE 7860
-# llama-server downloads the Q4_K_M GGUF and its mmproj from the Hub (public repo); then the demo UI
+# start.sh runs /app/llama-server (downloads the Q4_K_M GGUF + mmproj from the public Hub repo), waits for /health, then the UI
+ENV LLAMA_CACHE=/tmp/llama-cache
+COPY app/start.sh app/start.sh
 ENTRYPOINT []
-CMD ["sh", "-c", "llama-server -hf shaurya-8055/rx-reader-2b:Q4_K_M --host 127.0.0.1 --port 8080 -c 4096 & exec python app/app.py"]
+CMD ["sh", "app/start.sh"]
