@@ -68,3 +68,4 @@ def test_export_gguf_arch_check_fails(tmp_path):
 
 def test_export_gguf_syntax():
     assert subprocess.run(["bash", "-n", str(ROOT / "scripts" / "export_gguf.sh")]).returncode == 0
+    assert subprocess.run(["bash", "-n", str(ROOT / "app" / "start.sh")]).returncode == 0
