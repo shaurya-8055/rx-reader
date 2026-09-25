@@ -52,6 +52,7 @@ def resolve(
     contents = [types.Content(role="user", parts=[types.Part(text=first)])]
     config = types.GenerateContentConfig(
         system_instruction=_SYSTEM,
+        temperature=0,
         tools=[_TOOLS],
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
     )

@@ -5,8 +5,10 @@ from pathlib import Path
 from typing import Literal
 
 from rxreader.catalog import Catalog
-from rxreader.normalize import normalize_salts
-from rxreader.schema import Flag, LineResult
+from rxreader.normalize import normalize_drug, normalize_salts, normalize_strength, strength_matches
+from rxreader.schema import Flag, LineResult, Product, RxLine
+
+_RELEASE = {"sr", "er", "xr", "cr", "mr", "la", "cd"}  # string convention in drug names, not a medical list
 
 
 @dataclass(frozen=True)
@@ -15,6 +17,13 @@ class Interaction:
     salt_b: str
     severity: Literal["info", "high"]
     source_url: str
+
+
+def _salt(cell: str, path: Path, row: dict) -> str:
+    salts = normalize_salts(cell)
+    if len(salts) != 1:
+        raise ValueError(f"{path}: row {row} must name exactly one salt, got {cell!r}")
+    return next(iter(salts))
 
 
 def _rows(path: Path) -> list[dict[str, str]]:
@@ -32,12 +41,30 @@ def load_interactions(path: Path) -> list[Interaction]:
         sev = r["severity"].strip().lower()
         if sev not in ("info", "high"):
             raise ValueError(f"{path}: bad severity {sev!r}")
-        out.append(Interaction(r["salt_a"].strip().lower(), r["salt_b"].strip().lower(), sev, r["source_url"].strip()))
+        out.append(Interaction(_salt(r["salt_a"], path, r), _salt(r["salt_b"], path, r), sev, r["source_url"].strip()))
     return out
 
 
 def load_no_substitute(path: Path) -> set[str]:
-    return {r["salt"].strip().lower() for r in _rows(path)}
+    return {_salt(r["salt"], path, r) for r in _rows(path)}
+
+
+def _release(text: str) -> set[str]:
+    return _RELEASE & set(normalize_drug(text).split())
+
+
+def _strength_problem(line: RxLine, p: Product, catalog: Catalog) -> str | None:
+    if _release(p.name) != _release(line.drug):
+        return f"release form differs: written {line.drug!r}, product {p.name!r}"
+    if line.strength:
+        if p.strength and not strength_matches(line.strength, p.strength):
+            return f"strength differs: written {line.strength!r}, product {p.strength!r}"
+        return None
+    salts = normalize_salts(p.composition)
+    if salts and len({normalize_strength(c.strength) for c in catalog.products
+                      if normalize_salts(c.composition) == salts and c.dosage_form == p.dosage_form} - {None}) >= 2:
+        return "no strength written and the catalog has several strengths of this product"
+    return None
 
 
 def apply_rules(
@@ -52,6 +79,8 @@ def apply_rules(
         if l.product.drug_schedule in ("H1", "X"):
             l.flags.append(Flag(code=f"SCHEDULE_{l.product.drug_schedule}", severity="high",
                                 detail=f"Schedule {l.product.drug_schedule} drug"))
+        if problem := _strength_problem(l.extracted, l.product, catalog):
+            l.flags.append(Flag(code="STRENGTH_MISMATCH", severity="high", detail=problem))
         if not (ls & no_substitute):
             l.substitute = catalog.cheaper_substitute(l.product)
 
