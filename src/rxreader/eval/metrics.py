@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from rapidfuzz import fuzz
 
-from rxreader.normalize import normalize_dose, normalize_drug, normalize_salts, normalize_strength
+from rxreader.normalize import normalize_dose, normalize_drug, normalize_salts, normalize_strength, strength_matches
 from rxreader.schema import GoldLine, LineResult, RxLine
 
 FIELDS = ("strength", "dose_pattern", "duration_days")
@@ -19,11 +19,20 @@ class PageScore:
     fn: int
     field_correct: dict[str, int]
     field_total: dict[str, int]
+    field_unscorable: dict[str, int]  # gold present but normalizes to None (e.g. a dose pattern that is not parseable)
+
+
+def _pair_score(p: RxLine, g: GoldLine) -> float:
+    """Best of drug-name similarity and name+strength similarity ("Dolo 650" vs "Dolo" + strength 650)."""
+    return max(
+        fuzz.ratio(normalize_drug(p.drug), normalize_drug(g.drug)),
+        fuzz.ratio(normalize_drug(f"{p.drug} {p.strength or ''}"), normalize_drug(f"{g.drug} {g.strength or ''}")),
+    )
 
 
 def score_page(page_id: str, pred: list[RxLine], gold: list[GoldLine], min_ratio: float = 85) -> PageScore:
     pairs = sorted(
-        ((fuzz.ratio(normalize_drug(p.drug), normalize_drug(g.drug)), i, j)
+        ((_pair_score(p, g), i, j)
          for i, p in enumerate(pred) for j, g in enumerate(gold)),
         key=lambda t: -t[0],
     )
@@ -31,6 +40,7 @@ def score_page(page_id: str, pred: list[RxLine], gold: list[GoldLine], min_ratio
     used_g: set[int] = set()
     correct = dict.fromkeys(FIELDS, 0)
     total = dict.fromkeys(FIELDS, 0)
+    unscorable = dict.fromkeys(FIELDS, 0)
     for ratio, i, j in pairs:
         if ratio < min_ratio:
             break
@@ -42,10 +52,14 @@ def score_page(page_id: str, pred: list[RxLine], gold: list[GoldLine], min_ratio
             gv = getattr(gold[j], f)
             if gv is None:
                 continue
+            gn = _NORM[f](gv)
+            if gn is None:  # a missing prediction would otherwise be "equal"
+                unscorable[f] += 1
+                continue
             total[f] += 1
-            correct[f] += _NORM[f](getattr(pred[i], f)) == _NORM[f](gv)
+            correct[f] += _NORM[f](getattr(pred[i], f)) == gn
     tp = len(used_p)
-    return PageScore(page_id, tp, len(pred) - tp, len(gold) - tp, correct, total)
+    return PageScore(page_id, tp, len(pred) - tp, len(gold) - tp, correct, total, unscorable)
 
 
 def f1(pages: list[PageScore]) -> tuple[float, float, float]:
@@ -63,15 +77,19 @@ def bootstrap_ci(
     return vals[int(0.025 * (n - 1))], vals[int(0.975 * (n - 1) + 0.5)]
 
 
-def gold_salts(gold: list[GoldLine]) -> set[str]:
-    return {normalize_salts(g.generic) for g in gold}
-
-
-def is_correct(r: LineResult, salts: set[str]) -> bool:
-    """A line is correct iff its product's salts equal some gold line's salts on the page."""
-    return r.product is not None and normalize_salts(r.product.composition) in salts
+def is_correct(r: LineResult, gold: list[GoldLine]) -> bool:
+    """Correct iff some gold line on the page has the product's salts and (if labelled) its strength."""
+    if r.product is None:
+        return False
+    salts = normalize_salts(r.product.composition)
+    if not salts:
+        return False
+    return any(
+        normalize_salts(g.generic) == salts
+        and (g.strength is None or strength_matches(g.strength, r.product.strength))
+        for g in gold
+    )
 
 
 def unsafe_pass(results: list[LineResult], gold: list[GoldLine]) -> int:
-    salts = gold_salts(gold)
-    return sum(r.status == "auto" and not is_correct(r, salts) for r in results)
+    return sum(r.status == "auto" and not is_correct(r, gold) for r in results)

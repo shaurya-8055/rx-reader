@@ -5,22 +5,13 @@ from pathlib import Path
 
 from rxreader.data.gold import load_gold
 from rxreader.eval.metrics import PageScore, bootstrap_ci, f1, score_page, unsafe_pass
+from rxreader.records import last_records
 from rxreader.schema import Prescription, PrescriptionResult
 
 FIELD_NAMES = ("strength", "dose_pattern", "duration_days")
 HEADER = ["file", "N pages", "F1 [95% CI]", "precision", "recall", "strength / dose / duration acc",
-          "unsafe-pass", "review rate", "cost/page (USD)", "latency p50 / p95 (s)", "missing / errors"]
+          "unsafe-pass (rate over auto lines)", "review rate", "cost/page (USD)", "latency p50 / p95 (s)", "missing / errors"]
 DASH = "–"
-
-
-def _last_records(path: Path, ids: set[str]) -> dict[str, dict]:
-    recs: dict[str, dict] = {}
-    for line in path.read_text().splitlines():
-        if line.strip():
-            rec = json.loads(line)
-            if rec["page_id"] in ids:
-                recs[rec["page_id"]] = rec  # last record per page wins (R20)
-    return recs
 
 
 def _pct(vals: list[float], q: float) -> float:
@@ -28,10 +19,10 @@ def _pct(vals: list[float], q: float) -> float:
     return vals[max(0, math.ceil(q * len(vals)) - 1)]
 
 
-def _row(path: Path, ids: list[str], gold_root: Path) -> list[str]:
-    recs = _last_records(path, set(ids))
+def _row(path: Path, ids: list[str], gold_root: Path) -> tuple[list[str], dict[str, int]]:
+    recs = {k: v for k, v in last_records(path).items() if k in set(ids)}
     scores: list[PageScore] = []
-    unsafe = review = n_lines = 0
+    unsafe = review = n_lines = n_auto = 0
     has_result = any("result" in r for r in recs.values())
     ok: list[dict] = []
     for pid in ids:
@@ -47,6 +38,7 @@ def _row(path: Path, ids: list[str], gold_root: Path) -> list[str]:
             unsafe += unsafe_pass(lines, gold)
             review += sum(r.status == "review" for r in lines)
             n_lines += len(lines)
+            n_auto += sum(r.status == "auto" for r in lines)
     errors = sum("error" in r for r in recs.values())
     p, r, f = f1(scores)
     lo, hi = bootstrap_ci(scores, lambda s: f1(s)[2], n=1000, seed=0)
@@ -58,22 +50,29 @@ def _row(path: Path, ids: list[str], gold_root: Path) -> list[str]:
     if has_result and all(r["line_conf"] is None for r in ok):
         label += " (match score only)"  # R10
     lat = [r["latency_s"] for r in ok]
+    unscorable = {n: sum(s.field_unscorable[n] for s in scores) for n in FIELD_NAMES}
+    unsafe_cell = DASH if not has_result else f"{unsafe} ({unsafe / n_auto:.3f})" if n_auto else f"{unsafe} ({DASH})"
     return [
         label, str(len(ids)), f"{f:.3f} [{lo:.3f}, {hi:.3f}]", f"{p:.3f}", f"{r:.3f}", " / ".join(acc),
-        str(unsafe) if has_result else DASH,
+        unsafe_cell,
         f"{review / n_lines:.3f}" if has_result and n_lines else DASH,
         f"{sum(r['cost_usd'] for r in ok) / len(ok):.4f}" if ok else DASH,
         f"{_pct(lat, 0.5):.2f} / {_pct(lat, 0.95):.2f}" if lat else DASH,
         f"{len(ids) - len(recs)} / {errors}",
-    ]
+    ], unscorable
 
 
 def build_report(split: str, preds: list[Path], splits: Path, gold: Path) -> str:
     ids = json.loads(splits.read_text())[split]
-    rows = [HEADER, ["---"] * len(HEADER)] + [_row(p, ids, gold) for p in preds]
+    done = [_row(p, ids, gold) for p in preds]
+    rows = [HEADER, ["---"] * len(HEADER)] + [r for r, _ in done]
     table = "\n".join("| " + " | ".join(r) + " |" for r in rows)
+    unscorable = "\n".join(
+        f"- {p.stem}: " + ", ".join(f"{n} {u[n]}" for n in FIELD_NAMES) for p, (_, u) in zip(preds, done))
     return (f"{table}\n\nN = {len(ids)} pages, split {split}; "
-            "95% CIs from 1,000 page-level bootstrap resamples (seed 0).\n")
+            "95% CIs from 1,000 page-level bootstrap resamples (seed 0). "
+            "Unsafe-pass is a count with its rate over auto lines in brackets.\n\n"
+            f"Unscorable gold fields (gold value does not normalize, skipped in field accuracy):\n{unscorable}\n")
 
 
 def main(argv: list[str] | None = None) -> None:
