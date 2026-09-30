@@ -1,6 +1,7 @@
 import argparse
 import json
 import random
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -67,6 +68,9 @@ def dedupe_pages(pages: list[Page], max_hamming: int = 6) -> list[Page]:
 
 
 def split_pages(pages: list[Page], dev_frac: float = 0.3, seed: int = 13) -> dict[str, list[str]]:
+    dupes = sorted(i for i, n in Counter(p.page_id for p in pages).items() if n > 1)
+    if dupes:
+        raise ValueError(f"duplicate page ids: {dupes}")
     rng = random.Random(seed)
     dev: list[str] = []
     test: list[str] = []

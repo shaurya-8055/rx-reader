@@ -1,18 +1,19 @@
 import base64
+import io
 import json
-import mimetypes
 import time
 import urllib.request
 from pathlib import Path
 
 from rxreader.extract import Extraction
-from rxreader.extract.local import drug_confidence
+from rxreader.extract.local import drug_confidence, load_image  # load_image: same MAX_SIDE thumbnail as local
 from rxreader.extract.prompt import PAGE_INSTRUCTION, SYSTEM_PROMPT, parse_output
 
 
 def extract_llamacpp(image: Path, url: str = "http://127.0.0.1:8080") -> Extraction:
-    mime = mimetypes.guess_type(image.name)[0] or "image/jpeg"
-    data_url = f"data:{mime};base64,{base64.b64encode(image.read_bytes()).decode()}"
+    buf = io.BytesIO()
+    load_image(image).save(buf, "JPEG", quality=90)
+    data_url = f"data:image/jpeg;base64,{base64.b64encode(buf.getvalue()).decode()}"
     body = {
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},

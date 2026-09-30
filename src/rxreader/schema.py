@@ -40,7 +40,8 @@ class Product(BaseModel):
 
 
 class Flag(BaseModel):
-    code: Literal["DUPLICATE_SALT", "INTERACTION", "SCHEDULE_H1", "SCHEDULE_X", "NO_MATCH", "LOW_CONFIDENCE"]
+    code: Literal["DUPLICATE_SALT", "INTERACTION", "SCHEDULE_H1", "SCHEDULE_X", "NO_MATCH", "LOW_CONFIDENCE",
+                  "STRENGTH_MISMATCH"]
     severity: Literal["info", "high"]
     detail: str
     source_url: str | None = None
