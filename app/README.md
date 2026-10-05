@@ -18,8 +18,9 @@ deleted after each request.
 
 ## Configuration
 
-- `RX_TAU`: auto-accept confidence threshold, tuned on the dev split. Unset means no line is ever
-  `auto`; every line goes to review.
+- `RX_TAU`: auto-accept confidence threshold. Tune it on the dev split with predictions from
+  `--extractor llamacpp` (the tau from the transformers run does not carry over). Unset means no line is
+  ever `auto`; every line goes to review. The demo has no agent: lines the matcher cannot settle go to review.
 - `RX_CATALOG`: path to a catalog CSV. Default is the fixture catalog shipped in the image.
 
 ## Staging the Space (owner step)
