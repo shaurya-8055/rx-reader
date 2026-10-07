@@ -66,7 +66,7 @@ def test_last_record_wins_and_errors_counted(tmp_path):
 
 def _result_line(drug, status, composition):
     product = {"id": "1", "name": drug, "composition": composition, "brand": None, "dosage_form": None,
-               "strength": None, "selling_price_paise": 100, "drug_schedule": "NA",
+               "strength": "500mg", "selling_price_paise": 100, "drug_schedule": "NA",
                "prescription_required": False, "stock": 1}
     return {"extracted": {"drug": drug}, "product": product, "match_score": 90.0,
             "confidence": 0.9, "status": status, "flags": [], "substitute": None}
@@ -85,7 +85,7 @@ def test_pipeline_row(tmp_path):
     plain_row = next(l for l in text.splitlines() if l.startswith("| plain"))
     assert "(match score only)" not in pipe_row  # line_conf present on a page
     cells = [c.strip() for c in pipe_row.strip("|").split("|")]
-    assert cells[-5] == "1" and cells[-4] == "0.333"  # unsafe-pass, review rate (1 of 3 lines)
+    assert cells[-5] == "1 (0.500)" and cells[-4] == "0.333"  # unsafe-pass (1 of 2 auto lines), review rate (1 of 3)
     assert "–" in plain_row
 
 
@@ -93,3 +93,14 @@ def test_match_score_only_marked(tmp_path):
     splits, gold = _setup(tmp_path)
     pipe = _write(tmp_path / "pipe.jsonl", [_rec(p, [], result={"lines": []}) for p in ("p1", "p2", "p3")])
     assert "pipe (match score only)" in _run(tmp_path, splits, gold, [pipe])
+
+
+def test_truncated_line_is_skipped_and_unscorable_footer(tmp_path):
+    splits, gold = _setup(tmp_path)
+    rec = _rec("p1", ["Paracetamol", "Amoxicillin"])
+    rec["prescription"]["lines"][0]["dose_pattern"] = "1-0-1"
+    path = tmp_path / "a.jsonl"
+    path.write_text(json.dumps(rec) + "\n" + '{"page_id": "p2", "presc')
+    text = _run(tmp_path, splits, gold, [path])
+    assert "| 2 / 0 |" in text  # p2 truncated, so missing with p3
+    assert "- a: strength 0, dose_pattern 0, duration_days 0" in text

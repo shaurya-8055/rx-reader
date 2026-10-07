@@ -47,7 +47,7 @@ def test_cli_prints_tau_and_review_rate(tmp_path, capsys):
     args = _setup(tmp_path, [("d1", [_line(0.9, "Paracetamol"), _line(0.6, "pantoprazole"), _line(0.3, None)])])
     main(args)
     out = capsys.readouterr().out
-    assert "tau=0.600001" in out and "dev_lines=3" in out and "matched_lines=2" in out
+    assert f"tau={0.6 + 1e-6!r}" in out and "dev_lines=3" in out and "matched_lines=2" in out
     # at tau: 0.9 passes; 0.6 < tau review; no product review -> 2/3
     assert "dev_review_rate=0.667" in out
 
@@ -64,3 +64,24 @@ def test_cli_refuses_page_absent_from_dev(tmp_path):
     with pytest.raises(SystemExit) as e:
         main(args)
     assert e.value.code not in (0, None)
+
+
+def test_cli_refuses_dev_page_without_record(tmp_path):
+    args = _setup(tmp_path, [("d1", [_line(0.9, "paracetamol")])], dev=("d1", "d2"))
+    with pytest.raises(SystemExit) as e:
+        main(args)
+    assert "1 dev page" in str(e.value)
+
+
+def test_cli_refuses_when_nothing_matched(tmp_path):
+    args = _setup(tmp_path, [("d1", [_line(0.3, None)])])
+    with pytest.raises(SystemExit) as e:
+        main(args)
+    assert "no matched lines" in str(e.value)
+
+
+def test_cli_warns_when_tau_is_zero(tmp_path, capsys):
+    args = _setup(tmp_path, [("d1", [_line(0.9, "paracetamol")])])
+    main(args)
+    out = capsys.readouterr().out
+    assert "warning: tau=0.0" in out and "tau=0.0 " in out
