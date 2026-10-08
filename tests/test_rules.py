@@ -94,3 +94,53 @@ def test_loaders_normalise_and_header_only_is_empty(tmp_path):
     assert load_no_substitute(tmp_path / "n.csv") == {"salta"}
     assert load_interactions(RULES / "interactions.csv") == []
     assert load_no_substitute(RULES / "no_substitute.csv") == set()
+
+
+def _mm(drug, strength, product):
+    l = _line(product)
+    l.extracted = RxLine(drug=drug, strength=strength)
+    return l
+
+
+def _named(pid, name, strength, comp="salta"):
+    return _prod(pid, comp, strength=strength).model_copy(update={"name": name})
+
+
+def test_strength_mismatch_when_both_strengths_differ():
+    p = _named("m", "Metformin SR", "500mg", "metformin")
+    out = apply_rules([_mm("Metformin SR", "1000mg", p)], Catalog([p]), [], set())[0]
+    assert _codes(out) == ["STRENGTH_MISMATCH"] and out.flags[0].severity == "high" and out.status == "review"
+
+
+def test_strength_ok_bare_number_and_spacing():
+    p = _named("d", "Dolo 650", "650 mg")
+    for written in ("650", "650mg", "650 MG"):
+        assert apply_rules([_mm("Dolo", written, p)], Catalog([p]), [], set())[0].flags == []
+    assert _codes(apply_rules([_mm("Dolo", "65", p)], Catalog([p]), [], set())[0]) == ["STRENGTH_MISMATCH"]
+
+
+def test_no_strength_written_with_several_catalog_strengths():
+    a, b = _named("a", "Dolo 650", "650mg"), _named("b", "Dolo 500", "500mg")
+    out = apply_rules([_mm("Dolo", None, a)], Catalog([a, b]), [], set())[0]
+    assert _codes(out) == ["STRENGTH_MISMATCH"] and out.status == "review"
+    # a single strength in the catalog: nothing to confuse it with
+    assert apply_rules([_mm("Dolo", None, a)], Catalog([a]), [], set())[0].flags == []
+
+
+def test_release_modifier_must_agree():
+    plain, sr = _named("p", "Metformin 500", "500mg", "metformin"), _named("s", "Metformin SR 500", "500mg", "metformin")
+    cat = Catalog([plain, sr])
+    assert _codes(apply_rules([_mm("Metformin", "500mg", sr)], cat, [], set())[0]) == ["STRENGTH_MISMATCH"]
+    assert _codes(apply_rules([_mm("Metformin SR", "500mg", plain)], cat, [], set())[0]) == ["STRENGTH_MISMATCH"]
+    assert apply_rules([_mm("Tab Metformin sr", "500mg", sr)], cat, [], set())[0].flags == []
+
+
+def test_loaders_require_exactly_one_salt(tmp_path):
+    (tmp_path / "n.csv").write_text("salt,source_url\nsalta + saltb,http://x\n")
+    with pytest.raises(ValueError, match="saltb"):
+        load_no_substitute(tmp_path / "n.csv")
+    (tmp_path / "i.csv").write_text("salt_a,salt_b,severity,source_url\nSalt A 5 mg (x),,info,http://x\n")
+    with pytest.raises(ValueError, match="exactly one salt"):
+        load_interactions(tmp_path / "i.csv")
+    (tmp_path / "ok.csv").write_text("salt_a,salt_b,severity,source_url\nSalta 5 mg,SALTB (x),info,http://x\n")
+    assert load_interactions(tmp_path / "ok.csv") == [Interaction("salta", "saltb", "info", "http://x")]

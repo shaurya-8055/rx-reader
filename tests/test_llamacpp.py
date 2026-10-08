@@ -1,8 +1,13 @@
+import base64
+import io
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+from PIL import Image
+
 from rxreader.extract.llamacpp import extract_llamacpp
+from rxreader.extract.local import MAX_SIDE
 from rxreader.extract.prompt import PAGE_INSTRUCTION, SYSTEM_PROMPT
 
 CONTENT = '{"lines":[{"drug":"Dolo","strength":"650"}]}'
@@ -34,7 +39,7 @@ def _serve(seen):
 
 def test_llamacpp_request_shape(tmp_path):
     img = tmp_path / "p.png"
-    img.write_bytes(b"\x89PNGfake")
+    Image.new("RGB", (3000, 2000), "white").save(img)
     seen = {}
     srv = _serve(seen)
     try:
@@ -46,7 +51,10 @@ def test_llamacpp_request_shape(tmp_path):
     assert body["logprobs"] is True and body["temperature"] == 0 and body["max_tokens"] == 512
     system, user = body["messages"]
     assert system == {"role": "system", "content": SYSTEM_PROMPT}
-    assert user["content"][0]["image_url"]["url"].startswith("data:image/png;base64,")
+    url = user["content"][0]["image_url"]["url"]
+    assert url.startswith("data:image/jpeg;base64,")
+    with Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))) as sent:
+        assert max(sent.size) == MAX_SIDE  # same thumbnail as the transformers extractor
     assert user["content"][1] == {"type": "text", "text": PAGE_INSTRUCTION}
     assert [l.drug for l in ex.prescription.lines] == ["Dolo"]
     assert ex.line_conf is not None and len(ex.line_conf) == 1 and 0.89 < ex.line_conf[0] < 0.91

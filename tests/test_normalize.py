@@ -23,6 +23,14 @@ def test_strength(raw, want): assert normalize_strength(raw) == want
 def test_salts():
     assert normalize_salts("Paracetamol (650mg) + Caffeine (50mg)") == {"paracetamol", "caffeine"}
     assert normalize_salts("Amlodipine, Telmisartan") == {"amlodipine", "telmisartan"}
+    assert normalize_salts("Paracetamol 650mg + Caffeine 50 mg") == {"paracetamol", "caffeine"}
+    assert normalize_salts("Diphenhydramine 12.5mg/5ml") == {"diphenhydramine"}
+    assert normalize_salts("Povidone Iodine 5% w/v") == {"povidone iodine"}
     assert normalize_salts(None) == frozenset() and normalize_salts("") == frozenset()
 
 def test_drug(): assert normalize_drug("Tab. DOLO-650") == "dolo 650"
+
+def test_strength_matches():
+    assert strength_matches("650", "650 mg") and strength_matches("650mg", "650mg")
+    assert not strength_matches("65", "650mg") and not strength_matches("1000mg", "500mg")
+    assert not strength_matches("650", None)

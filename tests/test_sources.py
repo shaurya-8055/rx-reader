@@ -54,9 +54,9 @@ def test_splits_disjoint_and_stable(tmp_path):
     assert len(s1["dev"]) == 9  # 3 per source at 0.3
 
 
-def test_split_asserts_disjoint(tmp_path):
+def test_split_rejects_duplicate_page_ids(tmp_path):
     img = make_img(tmp_path / "x.png", 3)
-    with pytest.raises(AssertionError):
+    with pytest.raises(ValueError, match="dup"):
         split_pages([Page("dup", "own", img, []), Page("dup", "own", img, [])])
 
 
