@@ -1,0 +1,11 @@
+# Gold labelling convention
+
+One JSON file per page in `data/gold/`, created by `python -m rxreader.data.gold`.
+
+- `drug`: the medicine name as written on the page, including any number written with it ("Dolo 650").
+- `strength`: the strength as written, if the page gives one; otherwise leave it null.
+- `generic`: copy the spelling from the catalog's `composition` column for that product (salts only, no strengths, joined with ` + `). If the medicine is not in the catalog, write the generic as printed on the page.
+- `dose_pattern`, `duration_days`: as written on the page. Leave null if absent.
+- Set `"labelled": true` only when every line of the page is done. Files without it are rejected by the evaluation code.
+- Blank pages, receipts and pages with no medicines: zero lines, still set `"labelled": true`.
+- The same medicine written twice is two lines.
