@@ -60,6 +60,10 @@ def _strength_problem(line: RxLine, p: Product, catalog: Catalog) -> str | None:
         if p.strength and not strength_matches(line.strength, p.strength):
             return f"strength differs: written {line.strength!r}, product {p.strength!r}"
         return None
+    if tokens := [t for t in normalize_drug(line.drug).split() if t.isdigit()]:
+        if p.strength and not any(strength_matches(t, p.strength) for t in tokens):
+            return f"strength in name differs: written {' '.join(tokens)!r}, product {p.strength!r}"
+        return None
     salts = normalize_salts(p.composition)
     if salts and len({normalize_strength(c.strength) for c in catalog.products
                       if normalize_salts(c.composition) == salts and c.dosage_form == p.dosage_form} - {None}) >= 2:
