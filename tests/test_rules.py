@@ -144,3 +144,14 @@ def test_loaders_require_exactly_one_salt(tmp_path):
         load_interactions(tmp_path / "i.csv")
     (tmp_path / "ok.csv").write_text("salt_a,salt_b,severity,source_url\nSalta 5 mg,SALTB (x),info,http://x\n")
     assert load_interactions(tmp_path / "ok.csv") == [Interaction("salta", "saltb", "info", "http://x")]
+
+
+def test_strength_written_in_drug_name_is_compared():
+    az5, az2 = _named("a5", "Azithral 500", "500mg"), _named("a2", "Azithral 250", "250mg")
+    cz = _named("c", "Cetzine", "10mg")
+    cat = Catalog([az5, az2, cz])
+    assert _codes(apply_rules([_mm("Azithral 250", None, az5)], cat, [], set())[0]) == ["STRENGTH_MISMATCH"]
+    assert _codes(apply_rules([_mm("Cetzine 5", None, cz)], cat, [], set())[0]) == ["STRENGTH_MISMATCH"]
+    out = apply_rules([_mm("Azithral 500", None, az5)], cat, [], set())[0]
+    assert out.flags == []  # correct product; the catalog's other strengths do not matter
+    assert _codes(apply_rules([_mm("Azithral", None, az5)], cat, [], set())[0]) == ["STRENGTH_MISMATCH"]  # rule (b)
