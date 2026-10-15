@@ -1,4 +1,5 @@
 import csv
+import re
 from dataclasses import dataclass
 from itertools import combinations
 from pathlib import Path
@@ -49,6 +50,10 @@ def load_no_substitute(path: Path) -> set[str]:
     return {_salt(r["salt"], path, r) for r in _rows(path)}
 
 
+# a number (with its unit when stuck or spaced to it) in the drug name; digits glued to letters ("d3") do not count
+_WRITTEN_STRENGTH = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s*(mg|mcg|g|ml|iu|%)?(?![a-z])")
+
+
 def _release(text: str) -> set[str]:
     return _RELEASE & set(normalize_drug(text).split())
 
@@ -60,7 +65,7 @@ def _strength_problem(line: RxLine, p: Product, catalog: Catalog) -> str | None:
         if p.strength and not strength_matches(line.strength, p.strength):
             return f"strength differs: written {line.strength!r}, product {p.strength!r}"
         return None
-    if tokens := [t for t in normalize_drug(line.drug).split() if t.isdigit()]:
+    if tokens := [m[1] + (m[2] or "") for m in _WRITTEN_STRENGTH.finditer(line.drug.lower())]:
         if p.strength and not any(strength_matches(t, p.strength) for t in tokens):
             return f"strength in name differs: written {' '.join(tokens)!r}, product {p.strength!r}"
         return None
