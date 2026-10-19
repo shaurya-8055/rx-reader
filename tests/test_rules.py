@@ -155,3 +155,17 @@ def test_strength_written_in_drug_name_is_compared():
     out = apply_rules([_mm("Azithral 500", None, az5)], cat, [], set())[0]
     assert out.flags == []  # correct product; the catalog's other strengths do not matter
     assert _codes(apply_rules([_mm("Azithral", None, az5)], cat, [], set())[0]) == ["STRENGTH_MISMATCH"]  # rule (b)
+
+
+def test_unit_suffixed_and_decimal_strengths_in_name():
+    cz, dolo = _named("c", "Cetzine", "10mg"), _named("d", "Dolo 650", "650 mg")
+    cat = Catalog([cz, dolo])
+    assert _codes(apply_rules([_mm("Cetzine 5mg", None, cz)], cat, [], set())[0]) == ["STRENGTH_MISMATCH"]
+    for written in ("Dolo 650mg", "Dolo 650 mg", "Tab. Dolo 650"):
+        assert apply_rules([_mm(written, None, dolo)], cat, [], set())[0].flags == []
+    five, two_five = _named("f", "X", "5mg"), _named("t", "X", "2.5mg")
+    assert _codes(apply_rules([_mm("X 2.5", None, five)], Catalog([five]), [], set())[0]) == ["STRENGTH_MISMATCH"]
+    assert apply_rules([_mm("X 2.5", None, two_five)], Catalog([two_five]), [], set())[0].flags == []
+    # "d3" is part of the name, not a written strength: single-strength catalog stays clean
+    vit = _named("v", "Vitamin D3", "60000iu")
+    assert apply_rules([_mm("Vitamin D3", None, vit)], Catalog([vit]), [], set())[0].flags == []
