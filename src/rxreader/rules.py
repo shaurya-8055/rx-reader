@@ -51,7 +51,7 @@ def load_no_substitute(path: Path) -> set[str]:
 
 
 # a number (with its unit when stuck or spaced to it) in the drug name; digits glued to letters ("d3") do not count
-_WRITTEN_STRENGTH = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s*(mg|mcg|g|ml|iu|%)?(?![a-z])")
+_WRITTEN_STRENGTH = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s*(mg|mcg|g|ml|iu|%)?(?![a-z\d]|\.\d)")
 
 
 def _release(text: str) -> set[str]:
