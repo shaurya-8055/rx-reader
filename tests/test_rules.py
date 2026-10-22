@@ -169,3 +169,12 @@ def test_unit_suffixed_and_decimal_strengths_in_name():
     # "d3" is part of the name, not a written strength: single-strength catalog stays clean
     vit = _named("v", "Vitamin D3", "60000iu")
     assert apply_rules([_mm("Vitamin D3", None, vit)], Catalog([vit]), [], set())[0].flags == []
+
+
+def test_written_strength_tokens_do_not_backtrack():
+    from rxreader.rules import _WRITTEN_STRENGTH as rx
+
+    for name in ("pan 40d", "x 60k", "uprise d3 60k"):
+        assert rx.findall(name) == []
+    assert [m[1] + (m[2] or "") for m in rx.finditer("dolo 650.")] == ["650"]
+    assert [m[1] + (m[2] or "") for m in rx.finditer("x 2.5mg")] == ["2.5mg"]
