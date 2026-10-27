@@ -39,8 +39,14 @@ def load_hmr65(root: Path) -> list[Page]:
     _blocked("load_hmr65", root)
 
 
+def _images(root: Path) -> list[Path]:
+    """Top-level image files only (skips hf download's .cache/ and .gitattributes)."""
+    return sorted(p for p in root.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS)
+
+
 def load_mirage(root: Path) -> list[Page]:
-    _blocked("load_mirage", root)
+    # the released records come without a labels file: every line is labelled by hand
+    return [Page("mirage_" + p.stem, "mirage", p, []) for p in _images(root)]
 
 
 def load_bd_crops(root: Path) -> list[Crop]:
@@ -52,8 +58,7 @@ def load_rxhandbd(root: Path) -> list[Crop]:
 
 
 def load_own(root: Path) -> list[Page]:
-    files = sorted(p for p in root.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS)
-    return [Page("own_" + p.stem, "own", p, []) for p in files]
+    return [Page("own_" + p.stem, "own", p, []) for p in _images(root)]
 
 
 def dedupe_pages(pages: list[Page], max_hamming: int = 6) -> list[Page]:
