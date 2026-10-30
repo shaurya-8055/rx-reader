@@ -7,7 +7,7 @@ import pytest
 from PIL import Image, ImageDraw
 
 from rxreader.data.gold import load_gold, write_gold_templates
-from rxreader.data.sources import Page, dedupe_pages, load_own, load_split, split_pages
+from rxreader.data.sources import Page, dedupe_pages, load_mirage, load_own, load_split, split_pages
 
 
 def make_img(path: Path, seed: int, quality: int | None = None) -> Path:
@@ -123,3 +123,15 @@ def test_zero_line_template_rejected_until_labelled(tmp_path):
     d["labelled"] = True
     (out / "own_a.json").write_text(json.dumps(d))
     assert load_gold("own_a", out).lines == []
+
+
+def test_load_mirage_reads_images_only(tmp_path):
+    root = tmp_path / "mirage"
+    (root / ".cache" / "huggingface").mkdir(parents=True)
+    make_img(root / "a1.jpg", 1, quality=90)
+    make_img(root / "B2.JPG", 2, quality=90)
+    make_img(root / ".cache" / "huggingface" / "x.jpg", 3, quality=90)
+    (root / ".gitattributes").write_text("*.jpg filter=lfs")
+    pages = load_mirage(root)
+    assert [p.page_id for p in pages] == ["mirage_B2", "mirage_a1"]
+    assert all(p.source == "mirage" and p.known_drugs == [] for p in pages)
