@@ -36,13 +36,45 @@ def load_gold(page_id: str, root: Path = Path("data/gold")) -> GoldPage:
     return gold
 
 
-def main() -> None:
+def gold_status(page_ids: list[str], root: Path) -> dict[str, list[str]]:
+    """Bucket each split page by the state of its gold file; files for pages outside the list are orphans."""
+    out: dict[str, list[str]] = {k: [] for k in ("done", "unlabelled", "invalid", "missing", "orphan")}
+    for pid in page_ids:
+        path = root / f"{pid}.json"
+        if not path.exists():
+            out["missing"].append(pid)
+            continue
+        try:
+            if json.loads(path.read_text()).get("labelled") is not True:
+                out["unlabelled"].append(pid)
+                continue
+            load_gold(pid, root)
+            out["done"].append(pid)
+        except (ValueError, AttributeError):  # bad JSON, schema errors, blank generics
+            out["invalid"].append(pid)
+    ids = set(page_ids)
+    out["orphan"] = [p.stem for p in root.glob("*.json") if p.stem not in ids] if root.is_dir() else []
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--splits", type=Path, default=Path("data/splits.json"))
     ap.add_argument("--raw", type=Path, default=Path("data/raw"))
     ap.add_argument("--out", type=Path, default=Path("data/gold"))
-    args = ap.parse_args()
+    ap.add_argument("--status", action="store_true", help="report unlabelled/invalid/missing gold files; exit 1 unless all done")
+    args = ap.parse_args(argv)
     pages = load_split("dev", args.splits, args.raw) + load_split("test", args.splits, args.raw)
+    if args.status:
+        status = gold_status([p.page_id for p in pages], args.out)
+        image = {p.page_id: p.image for p in pages}
+        for bucket in ("unlabelled", "invalid", "missing", "orphan"):
+            for pid in status[bucket]:
+                print(f"{bucket:10}  {args.out / (pid + '.json')}  {image.get(pid, '')}")
+        print(", ".join(f"{k} {len(v)}" for k, v in status.items()))
+        if len(status["done"]) != len(pages) or status["orphan"]:
+            raise SystemExit(1)
+        return
     print(f"wrote {write_gold_templates(pages, args.out)} templates ({len(pages)} pages)")
 
 
