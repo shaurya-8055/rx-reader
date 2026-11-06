@@ -62,14 +62,16 @@ def _row(path: Path, ids: list[str], gold_root: Path) -> tuple[list[str], dict[s
     ], unscorable
 
 
-def build_report(split: str, preds: list[Path], splits: Path, gold: Path) -> str:
-    ids = json.loads(splits.read_text())[split]
+def build_report(split: str, preds: list[Path], splits: Path, gold: Path,
+                 exclude_sources: frozenset[str] = frozenset()) -> str:
+    ids = [i for i in json.loads(splits.read_text())[split] if load_gold(i, gold).source not in exclude_sources]
     done = [_row(p, ids, gold) for p in preds]
     rows = [HEADER, ["---"] * len(HEADER)] + [r for r, _ in done]
     table = "\n".join("| " + " | ".join(r) + " |" for r in rows)
     unscorable = "\n".join(
         f"- {p.stem}: " + ", ".join(f"{n} {u[n]}" for n in FIELD_NAMES) for p, (_, u) in zip(preds, done))
-    return (f"{table}\n\nN = {len(ids)} pages, split {split}; "
+    excluded = f", excluding sources: {', '.join(sorted(exclude_sources))}" if exclude_sources else ""
+    return (f"{table}\n\nN = {len(ids)} pages, split {split}{excluded}; "
             "95% CIs from 1,000 page-level bootstrap resamples (seed 0). "
             "Unsafe-pass is a count with its rate over auto lines in brackets.\n\n"
             f"Unscorable gold fields (gold value does not normalize, skipped in field accuracy):\n{unscorable}\n")
@@ -82,8 +84,10 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--splits", type=Path, default=Path("data/splits.json"))
     ap.add_argument("--gold", type=Path, default=Path("data/gold"))
+    ap.add_argument("--exclude-source", action="append", default=[], choices=["hmr65", "mirage", "own"],
+                    help="leave this source's pages out (e.g. own: Gemini never sees them)")
     args = ap.parse_args(argv)
-    text = build_report(args.split, args.pred, args.splits, args.gold)
+    text = build_report(args.split, args.pred, args.splits, args.gold, frozenset(args.exclude_source))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(text)
     print(text)

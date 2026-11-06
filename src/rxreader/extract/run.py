@@ -8,6 +8,13 @@ from rxreader.data.sources import Page, load_split
 from rxreader.extract import Extraction
 
 
+def pages_for(extractor: str, pages: list[Page]) -> list[Page]:
+    """Own pages never leave this machine, so they are never sent to Gemini."""
+    if extractor == "gemini":
+        return [p for p in pages if p.source != "own"]
+    return pages
+
+
 def _redact(msg: str) -> str:
     for var in ("GEMINI_API_KEY", "HF_TOKEN"):
         secret = os.environ.get(var)
@@ -82,7 +89,11 @@ def main(argv: list[str] | None = None) -> None:
         extract = LocalExtractor(adapter=args.adapter, device=args.device)
     else:
         from rxreader.extract.llamacpp import extract_llamacpp as extract
-    run(load_split(args.split, splits=args.splits, raw=args.raw), extract, args.out)
+    pages = load_split(args.split, splits=args.splits, raw=args.raw)
+    keep = pages_for(args.extractor, pages)
+    if len(keep) < len(pages):
+        print(f"skipped {len(pages) - len(keep)} own pages (never sent to Gemini)")
+    run(keep, extract, args.out)
 
 
 if __name__ == "__main__":
