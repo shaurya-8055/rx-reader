@@ -4,10 +4,10 @@ from pathlib import Path
 from rxreader.eval.report import build_report, main
 
 
-def _gold(root: Path, pid: str, drugs: list[str]) -> None:
+def _gold(root: Path, pid: str, drugs: list[str], source: str = "own") -> None:
     root.mkdir(exist_ok=True)
     lines = [{"drug": d, "generic": d.lower(), "strength": "500mg", "dose_pattern": "1-0-1", "duration_days": 5} for d in drugs]
-    (root / f"{pid}.json").write_text(json.dumps({"page_id": pid, "source": "own", "lines": lines, "labelled": True}))
+    (root / f"{pid}.json").write_text(json.dumps({"page_id": pid, "source": source, "lines": lines, "labelled": True}))
 
 
 def _rec(pid: str, drugs: list[str], **extra) -> dict:
@@ -104,3 +104,17 @@ def test_truncated_line_is_skipped_and_unscorable_footer(tmp_path):
     text = _run(tmp_path, splits, gold, [path])
     assert "| 2 / 0 |" in text  # p2 truncated, so missing with p3
     assert "- a: strength 0, dose_pattern 0, duration_days 0" in text
+
+
+def test_report_excludes_source(tmp_path):
+    (tmp_path / "splits.json").write_text(json.dumps({"dev": ["own_1", "mirage_x"], "test": []}))
+    gold = tmp_path / "gold"
+    _gold(gold, "own_1", ["Paracetamol"])
+    _gold(gold, "mirage_x", ["Paracetamol"], source="mirage")
+    pred = _write(tmp_path / "gemini.jsonl", [_rec("mirage_x", ["Paracetamol"])])  # own page never sent
+    out = tmp_path / "r.md"
+    main(["--split", "dev", "--pred", str(pred), "--out", str(out), "--splits", str(tmp_path / "splits.json"),
+          "--gold", str(gold), "--exclude-source", "own"])
+    text = out.read_text()
+    assert "N = 1 pages" in text and "excluding sources: own" in text
+    assert "1.000 [1.000, 1.000]" in text and "| 0 / 0 |" in text

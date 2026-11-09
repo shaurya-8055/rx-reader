@@ -5,7 +5,7 @@ from PIL import Image
 
 from rxreader.extract import Extraction
 from rxreader.extract import gemini
-from rxreader.extract.run import main, run
+from rxreader.extract.run import main, pages_for, run
 from rxreader.data.sources import Page
 from rxreader.schema import Prescription, RxLine
 
@@ -54,11 +54,11 @@ def test_key_never_logged(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("GEMINI_API_KEY", "sk-test-123")
     monkeypatch.setenv("RX_GEMINI_MODEL", "m")
     monkeypatch.setitem(gemini.PRICES, "m", (1.0, 2.0))
-    raw_own = tmp_path / "raw" / "own"
-    raw_own.mkdir(parents=True)
-    pages = _pages(raw_own, 2)
+    raw = tmp_path / "raw" / "mirage"  # a public source: own pages are never sent to Gemini
+    raw.mkdir(parents=True)
+    pages = _pages(raw, 2)
     splits = tmp_path / "splits.json"
-    splits.write_text(json.dumps({"dev": [p.page_id for p in pages], "test": []}))
+    splits.write_text(json.dumps({"dev": ["mirage_" + p.image.stem for p in pages], "test": []}))
 
     class FakeModels:
         def generate_content(self, model, contents, config):
@@ -117,3 +117,10 @@ def test_unpriced_model_main_writes_no_records(tmp_path, monkeypatch):
     else:
         raise AssertionError("expected SystemExit")
     assert not out.exists()
+
+
+def test_gemini_run_skips_own_pages(tmp_path):
+    pages = [Page("own_1", "own", tmp_path / "a.jpg", []), Page("mirage_x", "mirage", tmp_path / "b.jpg", [])]
+    assert [p.page_id for p in pages_for("gemini", pages)] == ["mirage_x"]
+    assert pages_for("local", pages) == pages
+    assert pages_for("llamacpp", pages) == pages
