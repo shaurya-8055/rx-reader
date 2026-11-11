@@ -39,7 +39,7 @@ Controls:
 - Dev and test splits are stratified by source, disjoint (asserted in code) and fixed by seed.
 - Gold labels for dev and test are written by the owner from the image, following [docs/labelling.md](docs/labelling.md). Only medicine names already supplied by the source dataset are pre-filled; every other field starts blank. A gold file counts only once the owner sets `"labelled": true`, and every line needs a generic (salt) label. No model pre-fills gold.
 - No real images, labels or predictions are redistributed: `data/raw/`, `data/gold/`, `data/catalog.csv`, `data/splits.json`, `data/synth/`, `preds/` and `models/` are gitignored. Only aggregate reports are committed.
-- Own or family photos are used only with consent that covers sending the image to Google Gemini. This is enforced by the owner placing only consented photos in `data/raw/own`; the code does not check consent. They are never uploaded to Kaggle or the Hub (the Kaggle inference notebook runs them locally on CPU instead).
+- Own or family photos are used only with consent; the owner places only consented photos in `data/raw/own` (the code does not check consent). They never leave the local machine: the Gemini run skips them (enforced in code), and they are never uploaded to Kaggle or the Hub; they run only through the local model on CPU. The headline table therefore compares all models on the public pages, and a second table reports the local models on all pages.
 - The catalog export uses only public fields (`id, name, composition, brand, dosageForm, strength, sellingPrice, drugSchedule, prescriptionRequired, stock`) of active products. Purchase price and tax rate are never exported.
 
 ## Architecture
