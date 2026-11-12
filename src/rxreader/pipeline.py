@@ -11,6 +11,11 @@ from rxreader.records import last_records
 from rxreader.rules import apply_rules, load_interactions, load_no_substitute
 from rxreader.schema import Flag, LineResult, Prescription, PrescriptionResult
 
+def NO_AGENT(*_):
+    """Resolver for runs without the agent (the demo): lines the matcher cannot settle go to review."""
+    return None, 0.0
+
+
 TAU_FLAGS = {"LOW_CONFIDENCE", "NO_MATCH"}  # the flags that depend on the match result and tau
 
 
@@ -76,7 +81,10 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--catalog", type=Path, default=Path("data/catalog.csv"))
     ap.add_argument("--rules", type=Path, default=Path("data/rules"))
     ap.add_argument("--allow-agent-errors", action="store_true")
+    ap.add_argument("--no-agent", action="store_true", help="with --tau: never call the agent, as in the demo")
     a = ap.parse_args(argv)
+    if a.no_agent and a.retau is not None:
+        ap.error("--no-agent only applies with --tau")
     recs = last_records(a.pred)  # the last record per page wins (errored pages are retried by the extractor)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     all_lines: list[LineResult] = []
@@ -97,7 +105,8 @@ def main(argv: list[str] | None = None) -> None:
                     res = PrescriptionResult(lines=[])
                 else:
                     ex = Extraction(Prescription.model_validate(rec["prescription"]), rec.get("line_conf"), 0.0, 0.0)
-                    res = run_pipeline(ex, catalog, interactions, no_sub, a.tau, agent_errors=agent_errors)
+                    res = run_pipeline(ex, catalog, interactions, no_sub, a.tau,
+                                       resolver=NO_AGENT if a.no_agent else None, agent_errors=agent_errors)
                 all_lines += res.lines
                 rec = {**rec, "result": res.model_dump()}
             f.write(json.dumps(rec) + "\n")
