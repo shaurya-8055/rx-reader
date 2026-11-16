@@ -3,7 +3,7 @@ from pathlib import Path
 
 from rxreader.catalog import Catalog, load_catalog
 from rxreader.extract.llamacpp import extract_llamacpp
-from rxreader.pipeline import run_pipeline
+from rxreader.pipeline import NO_AGENT, run_pipeline
 from rxreader.rules import load_interactions, load_no_substitute
 
 BANNER = "Demo only. Not medical advice. Every order is checked by a pharmacist."
@@ -38,7 +38,7 @@ def handle(image_path, extract=extract_llamacpp, catalog=None, tau=None) -> list
             st["rules"][0] if st else [],
             st["rules"][1] if st else set(),
             get_tau() if tau is None else tau,
-            resolver=lambda *a: (None, 0.0),  # no agent in the demo: needs_agent lines go to review
+            resolver=NO_AGENT,  # no agent in the demo: needs_agent lines go to review
         )
     finally:
         path.unlink(missing_ok=True)
