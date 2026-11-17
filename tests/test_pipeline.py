@@ -138,3 +138,24 @@ def test_cli_end_to_end(tmp_path):
     rows = {j["page_id"]: j for j in map(json.loads, out.read_text().splitlines())}
     assert rows["a"]["line_conf"] == [0.9] and rows["a"]["result"]["lines"][0]["status"] == "auto"
     assert rows["b"]["result"]["lines"] == [] and rows["c"]["result"]["lines"] == []
+
+
+def test_no_agent_flag_sends_unsettled_lines_to_review(tmp_path, monkeypatch):
+    from rxreader import pipeline, resolver
+
+    def boom(*a):
+        raise AssertionError("the agent must not be called with --no-agent")
+
+    monkeypatch.setattr(resolver, "resolve", boom)
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    (rules / "interactions.csv").write_text("salt_a,salt_b,severity,source_url\n")
+    (rules / "no_substitute.csv").write_text("salt,source_url\n")
+    pred = tmp_path / "pred.jsonl"
+    # "Dolo" alone is ambiguous: without --no-agent this line would go to the agent
+    pred.write_text(json.dumps({"page_id": "a", "prescription": {"lines": [{"drug": "Dolo"}]}, "line_conf": [0.99]}) + "\n")
+    out = tmp_path / "o.jsonl"
+    pipeline.main(["--pred", str(pred), "--tau", "0.5", "--no-agent", "--out", str(out),
+                   "--catalog", str(FIXTURE), "--rules", str(rules)])
+    line = json.loads(out.read_text())["result"]["lines"][0]
+    assert line["status"] == "review" and line["product"] is None
