@@ -201,7 +201,7 @@ The merge to fp16 and the GGUF conversion need about 10 GB of disk, which this m
   - a clean repo → exit 0;
   - a repo with `data/gold/a.json` committed and then deleted → exit 1, output names it (it is still in history);
   - a repo with `hf_` followed by 34 letters in a file → exit 1;
-  - a repo with `someone@gmail.com` in a file → exit 1.
+  - a repo with an invented gmail.com address in a file → exit 1.
 - [ ] **Step 2:** Run → FAIL.
 - [ ] **Step 3:** Implement it in bash with `git log --all --name-only`, `git grep` over `git rev-list REV` and `git log --format='%ae %ce'`. Never print a full matched secret: print the file and commit only.
 - [ ] **Step 4:** Run the tests → PASS. Run `bash scripts/prepublish_check.sh` on this repo and record the result in the ledger. It is expected to FAIL on the gmail in history (D3); that is the point.
