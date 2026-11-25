@@ -4,6 +4,7 @@ from google import genai
 from google.genai import types
 
 from rxreader.catalog import Catalog
+from rxreader.extract.gemini import DEFAULT_MODEL
 from rxreader.matcher import MatchOutcome
 from rxreader.schema import Product, RxLine
 
@@ -43,7 +44,7 @@ def resolve(
 ) -> tuple[Product | None, float]:
     """Proposes a product; the caller's rules still decide. Only ids that were shown can be picked."""
     client = client or genai.Client()  # reads GEMINI_API_KEY from the environment itself
-    model = os.environ.get("RX_GEMINI_MODEL", "gemini-2.5-flash")
+    model = os.environ.get("RX_GEMINI_MODEL", DEFAULT_MODEL)
     shown = {p.id: p for p, _ in outcome.candidates}  # only these ids may be picked
     first = (
         f"Prescription line: {line.model_dump_json(exclude_none=True)}\n"

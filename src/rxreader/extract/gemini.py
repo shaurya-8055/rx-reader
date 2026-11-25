@@ -10,12 +10,17 @@ from rxreader.extract import Extraction
 from rxreader.extract.prompt import PAGE_INSTRUCTION, SYSTEM_PROMPT, parse_output
 from rxreader.schema import Prescription
 
-# USD per 1M (input, output) tokens; the owner fills this from the Gemini pricing page.
-PRICES: dict[str, tuple[float, float]] = {}
+DEFAULT_MODEL = "gemini-3.8-flash"  # gemini-2.5-flash is shut down
+
+# USD per 1M (input, output) tokens; thinking tokens are billed as output.
+# source: https://aistudio.google.com/docs/pricing (redirected from ai.google.dev/gemini-api/docs/pricing),
+# paid tier, Standard, no prompt-size tiers.
+# This is the current list price; it was $0.75 / $3.75 before.
+PRICES: dict[str, tuple[float, float]] = {DEFAULT_MODEL: (1.50, 7.50)}
 
 
 def extract_gemini(image: Path, model: str | None = None, client=None) -> Extraction:
-    model = model or os.environ.get("RX_GEMINI_MODEL", "gemini-2.5-flash")
+    model = model or os.environ.get("RX_GEMINI_MODEL", DEFAULT_MODEL)
     if model not in PRICES:
         raise ValueError(f"no price set in PRICES for model {model!r}")
     price_in, price_out = PRICES[model]
