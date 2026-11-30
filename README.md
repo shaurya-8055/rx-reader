@@ -89,7 +89,7 @@ In pipeline order. Steps marked (owner) need data, keys or GPUs that are not in 
 14. Freeze tau. Test runs, once per final model: the same extractor commands with `--split test`, then `pipeline --tau TAU` and `pipeline --retau TAU` on the test predictions, then `report --split test ... --out reports/RESULTS.md`.
 15. (owner) Export for serving: `LLAMA_CPP_DIR=... scripts/export_gguf.sh ADAPTER OUT` (GGUF Q4_K_M and mmproj), then stage the Space as described in `app/README.md`.
 
-Secrets (`GEMINI_API_KEY`, `HF_TOKEN`) come from the environment only. The Gemini model is set by `RX_GEMINI_MODEL` (default `gemini-2.5-flash`).
+Secrets (`GEMINI_API_KEY`, `HF_TOKEN`) come from the environment only. The Gemini model is set by `RX_GEMINI_MODEL` (default `gemini-3.8-flash`; `gemini-2.5-flash` is shut down).
 
 The demo (`app/`) runs the model through llama.cpp on CPU, with images downsized to the same maximum side as the transformers extractor. It takes tau from `RX_TAU`; if unset, every line goes to review. It has no agent: lines the matcher cannot settle go to review. Confidence from llama.cpp differs from the transformers run, so `RX_TAU` must be tuned on dev with predictions from `--extractor llamacpp` (steps 8 to 12 with that extractor); the tau from the transformers run does not carry over. Uploaded images are deleted after each request.
 
