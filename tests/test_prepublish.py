@@ -2,6 +2,7 @@ import subprocess
 from pathlib import Path
 
 SCRIPT = Path(__file__).parent.parent / "scripts" / "prepublish_check.sh"
+AT = "@"  # addresses are built at runtime so this file passes the check itself
 GIT = ["git", "-c", "user.name=x", "-c", "user.email=x@users.noreply.github.com"]
 
 
@@ -25,7 +26,7 @@ def _check(repo):
 
 
 def test_clean_repo_passes(tmp_path):
-    r = _check(_repo(tmp_path, {"a.txt": "hello", "assets/L.txt": "info@indiantypefoundry.com"}))
+    r = _check(_repo(tmp_path, {"a.txt": "hello", "assets/L.txt": "info" + AT + "fonts.example.com"}))
     assert r.returncode == 0 and "prepublish: ok" in r.stdout
 
 
@@ -49,5 +50,5 @@ def test_hf_token_is_flagged_but_not_printed(tmp_path):
 
 
 def test_email_is_flagged(tmp_path):
-    r = _check(_repo(tmp_path, {"n.txt": "mail someone@gmail.com"}))
+    r = _check(_repo(tmp_path, {"n.txt": "mail someone" + AT + "gmail.com"}))
     assert r.returncode == 1 and "n.txt" in r.stdout
