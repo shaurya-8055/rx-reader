@@ -13,6 +13,12 @@ IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 PRIORITY = {"own": 0, "hmr65": 1, "mirage": 2}
 
 
+def source_of(page_id: str) -> str | None:
+    """The source a page id belongs to: every loader prefixes ids with "<source>_"."""
+    prefix = page_id.split("_", 1)[0]
+    return prefix if prefix in PRIORITY else None
+
+
 @dataclass
 class Page:
     page_id: str

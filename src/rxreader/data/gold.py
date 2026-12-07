@@ -2,7 +2,7 @@ import argparse
 import json
 from pathlib import Path
 
-from rxreader.data.sources import Page, load_split
+from rxreader.data.sources import Page, load_split, source_of
 from rxreader.schema import GoldLine, GoldPage
 
 
@@ -48,7 +48,10 @@ def gold_status(page_ids: list[str], root: Path) -> dict[str, list[str]]:
             if json.loads(path.read_text()).get("labelled") is not True:
                 out["unlabelled"].append(pid)
                 continue
-            load_gold(pid, root)
+            gold = load_gold(pid, root)
+            if gold.page_id != pid or source_of(pid) not in (None, gold.source):
+                out["invalid"].append(pid)  # copied template: id or source does not match the file
+                continue
             out["done"].append(pid)
         except (ValueError, AttributeError):  # bad JSON, schema errors, blank generics
             out["invalid"].append(pid)
@@ -66,13 +69,16 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     pages = load_split("dev", args.splits, args.raw) + load_split("test", args.splits, args.raw)
     if args.status:
-        status = gold_status([p.page_id for p in pages], args.out)
+        sp = json.loads(args.splits.read_text())
+        ids = sp["dev"] + sp["test"]  # from the splits file itself: a page whose image is gone still counts
         image = {p.page_id: p.image for p in pages}
-        for bucket in ("unlabelled", "invalid", "missing", "orphan"):
+        status = gold_status(ids, args.out)
+        status["no_image"] = sorted(set(ids) - set(image))
+        for bucket in ("unlabelled", "invalid", "missing", "orphan", "no_image"):
             for pid in status[bucket]:
                 print(f"{bucket:10}  {args.out / (pid + '.json')}  {image.get(pid, '')}")
         print(", ".join(f"{k} {len(v)}" for k, v in status.items()))
-        if len(status["done"]) != len(pages) or status["orphan"]:
+        if len(status["done"]) != len(ids) or status["orphan"] or status["no_image"]:
             raise SystemExit(1)
         return
     print(f"wrote {write_gold_templates(pages, args.out)} templates ({len(pages)} pages)")
