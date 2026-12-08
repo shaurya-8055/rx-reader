@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 
 from rxreader.data.gold import load_gold
+from rxreader.data.sources import source_of
 from rxreader.eval.metrics import PageScore, bootstrap_ci, f1, score_page, unsafe_pass
 from rxreader.records import last_records
 from rxreader.schema import Prescription, PrescriptionResult
@@ -64,7 +65,9 @@ def _row(path: Path, ids: list[str], gold_root: Path) -> tuple[list[str], dict[s
 
 def build_report(split: str, preds: list[Path], splits: Path, gold: Path,
                  exclude_sources: frozenset[str] = frozenset()) -> str:
-    ids = [i for i in json.loads(splits.read_text())[split] if load_gold(i, gold).source not in exclude_sources]
+    # the source comes from the page id (set by the loaders), not the hand-edited gold file;
+    # excluded pages are never loaded, so they need no gold file
+    ids = [i for i in json.loads(splits.read_text())[split] if source_of(i) not in exclude_sources]
     done = [_row(p, ids, gold) for p in preds]
     rows = [HEADER, ["---"] * len(HEADER)] + [r for r, _ in done]
     table = "\n".join("| " + " | ".join(r) + " |" for r in rows)

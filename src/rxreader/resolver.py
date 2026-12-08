@@ -39,6 +39,10 @@ def _view(p: Product) -> dict:
     return {"id": p.id, "name": p.name, "composition": p.composition, "strength": p.strength, "form": p.dosage_form}
 
 
+# Only medicine fields go to Gemini: free-text instructions can carry patient details.
+_SENT_FIELDS = {"drug", "strength", "form", "dose_pattern", "duration_days"}
+
+
 def resolve(
     line: RxLine, outcome: MatchOutcome, catalog: Catalog, client=None, max_calls: int = 3
 ) -> tuple[Product | None, float]:
@@ -47,7 +51,7 @@ def resolve(
     model = os.environ.get("RX_GEMINI_MODEL", DEFAULT_MODEL)
     shown = {p.id: p for p, _ in outcome.candidates}  # only these ids may be picked
     first = (
-        f"Prescription line: {line.model_dump_json(exclude_none=True)}\n"
+        f"Prescription line: {line.model_dump_json(include=_SENT_FIELDS, exclude_none=True)}\n"
         f"Catalog candidates already found: {[_view(p) for p, _ in outcome.candidates]}"
     )
     contents = [types.Content(role="user", parts=[types.Part(text=first)])]
