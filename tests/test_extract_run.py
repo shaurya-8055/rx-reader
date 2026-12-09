@@ -124,3 +124,25 @@ def test_gemini_run_skips_own_pages(tmp_path):
     assert [p.page_id for p in pages_for("gemini", pages)] == ["mirage_x"]
     assert pages_for("local", pages) == pages
     assert pages_for("llamacpp", pages) == pages
+
+
+def test_gemini_main_never_sends_own_pages(tmp_path, monkeypatch, capsys):
+    monkeypatch.setitem(gemini.PRICES, gemini.DEFAULT_MODEL, (1.0, 1.0))
+    monkeypatch.delenv("RX_GEMINI_MODEL", raising=False)
+    raw = tmp_path / "raw"
+    for src in ("own", "mirage"):
+        (raw / src).mkdir(parents=True)
+        Image.new("RGB", (8, 8)).save(raw / src / "a.jpg")
+    splits = tmp_path / "splits.json"
+    splits.write_text(json.dumps({"dev": ["own_a", "mirage_a"], "test": []}))
+    sent = []
+
+    def fake(image, model=None, client=None):
+        sent.append(image)
+        return Extraction(Prescription(lines=[]), None, 0.0, 0.0)
+
+    monkeypatch.setattr(gemini, "extract_gemini", fake)
+    main(["--extractor", "gemini", "--split", "dev", "--out", str(tmp_path / "o.jsonl"),
+          "--splits", str(splits), "--raw", str(raw)])
+    assert sent == [raw / "mirage" / "a.jpg"]
+    assert "skipped 1 own pages" in capsys.readouterr().out

@@ -118,3 +118,13 @@ def test_report_excludes_source(tmp_path):
     text = out.read_text()
     assert "N = 1 pages" in text and "excluding sources: own" in text
     assert "1.000 [1.000, 1.000]" in text and "| 0 / 0 |" in text
+
+
+def test_exclusion_uses_page_id_and_skips_unlabelled_excluded_pages(tmp_path):
+    (tmp_path / "splits.json").write_text(json.dumps({"dev": ["own_1", "own_2", "mirage_x"], "test": []}))
+    gold = tmp_path / "gold"
+    _gold(gold, "own_1", ["Paracetamol"], source="mirage")  # mislabelled source must not leak the own page in
+    _gold(gold, "mirage_x", ["Paracetamol"], source="mirage")  # own_2 has no gold file yet
+    pred = _write(tmp_path / "gemini.jsonl", [_rec("mirage_x", ["Paracetamol"])])
+    text = build_report("dev", [pred], tmp_path / "splits.json", gold, exclude_sources=frozenset({"own"}))
+    assert "N = 1 pages" in text and "1.000 [1.000, 1.000]" in text

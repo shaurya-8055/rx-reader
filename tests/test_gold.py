@@ -40,3 +40,26 @@ def test_status_cli_exit_code(tmp_path, capsys):
     assert "unlabelled" in out and "own_b.json" in out and str(raw / "own" / "b.jpg") in out
     _gold(gold, "own_b")
     main(args)  # everything done: returns normally (exit 0)
+
+
+def test_status_flags_mismatched_id_or_source(tmp_path):
+    _gold(tmp_path, "own_a")  # source own: fine
+    d = {"page_id": "own_b", "source": "mirage", "lines": [], "labelled": True}
+    (tmp_path / "own_b.json").write_text(json.dumps(d))
+    d = {"page_id": "own_x", "source": "own", "lines": [], "labelled": True}
+    (tmp_path / "own_c.json").write_text(json.dumps(d))
+    s = gold_status(["own_a", "own_b", "own_c"], tmp_path)
+    assert s["done"] == ["own_a"] and s["invalid"] == ["own_b", "own_c"]
+
+
+def test_status_counts_split_pages_whose_image_is_gone(tmp_path, capsys):
+    raw, gold = tmp_path / "raw", tmp_path / "gold"
+    (raw / "own").mkdir(parents=True)
+    Image.new("RGB", (8, 8)).save(raw / "own" / "a.jpg")
+    splits = tmp_path / "splits.json"
+    splits.write_text(json.dumps({"dev": ["own_a", "own_gone"], "test": []}))
+    _gold(gold, "own_a")
+    with pytest.raises(SystemExit) as e:
+        main(["--status", "--splits", str(splits), "--raw", str(raw), "--out", str(gold)])
+    assert e.value.code == 1
+    assert "no_image" in capsys.readouterr().out

@@ -84,3 +84,18 @@ def test_model_turn_kept_intact():
 
     resolve(line, out, cat, client=C([first, _call("pick", product_id=None)]))
     assert seen[1][1] is turn
+
+
+def test_agent_prompt_carries_only_medicine_fields():
+    cat = Catalog(load_catalog(FIXTURE))
+    line = RxLine(drug="Dolo", strength="650", dose_pattern="1-0-1", instructions="for Ramesh, after food")
+    seen = []
+
+    class Capture(FakeClient):
+        def generate_content(self, **kw):
+            seen.append(str(kw["contents"]))
+            return super().generate_content(**kw)
+
+    resolve(line, match_line(line, cat), cat, client=Capture([_call("pick", product_id="p02")]))
+    assert "Dolo" in seen[0] and "1-0-1" in seen[0]
+    assert "Ramesh" not in seen[0] and "after food" not in seen[0]
