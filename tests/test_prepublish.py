@@ -52,3 +52,39 @@ def test_hf_token_is_flagged_but_not_printed(tmp_path):
 def test_email_is_flagged(tmp_path):
     r = _check(_repo(tmp_path, {"n.txt": "mail someone" + AT + "gmail.com"}))
     assert r.returncode == 1 and "n.txt" in r.stdout
+
+
+def test_bad_revision_exits_2(tmp_path):
+    _repo(tmp_path, {"a.txt": "x"})
+    r = subprocess.run(["bash", str(SCRIPT), "nope"], cwd=tmp_path, capture_output=True, text=True)
+    assert r.returncode == 2 and "bad revision" in r.stderr
+
+
+def test_non_ascii_image_is_flagged(tmp_path):
+    r = _check(_repo(tmp_path, {"p\u00e4rchi.jpg": "x"}))
+    assert r.returncode == 1 and "p\u00e4rchi.jpg" in r.stdout
+
+
+def test_non_ascii_gold_file_is_flagged(tmp_path):
+    r = _check(_repo(tmp_path, {"data/gold/\u00e9.json": "{}"}))
+    assert r.returncode == 1 and "data/gold/\u00e9.json" in r.stdout
+
+
+def test_merge_only_files_are_flagged(tmp_path):
+    _repo(tmp_path, {"a.txt": "x"})
+    _git(tmp_path, "checkout", "-q", "-b", "side")
+    (tmp_path / "b.txt").write_text("b")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-qm", "side")
+    _git(tmp_path, "checkout", "-q", "-")
+    (tmp_path / "c.txt").write_text("c")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-qm", "main")
+    _git(tmp_path, "merge", "-q", "--no-ff", "--no-commit", "side")
+    (tmp_path / "preds").mkdir()
+    (tmp_path / "preds" / "x.jsonl").write_text("{}")
+    (tmp_path / "m.png").write_text("x")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-qm", "merge")
+    r = _check(tmp_path)
+    assert r.returncode == 1 and "preds/x.jsonl" in r.stdout and "m.png" in r.stdout
