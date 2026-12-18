@@ -95,7 +95,11 @@ def main(argv: list[str] | None = None) -> None:
     import torch
     from datasets import Dataset
     from peft import LoraConfig, prepare_model_for_kbit_training
-    from transformers import AutoModelForImageTextToText, AutoProcessor, BitsAndBytesConfig
+    from transformers import (
+        AutoModelForImageTextToText,
+        AutoProcessor,
+        BitsAndBytesConfig,
+    )
     from trl import SFTConfig, SFTTrainer
 
     processor = AutoProcessor.from_pretrained(BASE_MODEL)

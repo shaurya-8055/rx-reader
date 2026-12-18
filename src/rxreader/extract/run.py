@@ -78,7 +78,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--raw", type=Path, default=Path("data/raw"))
     args = ap.parse_args(argv)
     if args.extractor == "gemini":
-        from rxreader.extract.gemini import DEFAULT_MODEL, PRICES, extract_gemini as extract
+        from rxreader.extract.gemini import DEFAULT_MODEL, PRICES
+        from rxreader.extract.gemini import extract_gemini as extract
 
         model = os.environ.get("RX_GEMINI_MODEL", DEFAULT_MODEL)
         if model not in PRICES:  # fail fast: don't write N error records for a config problem

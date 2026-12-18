@@ -3,10 +3,9 @@ from types import SimpleNamespace
 
 from PIL import Image
 
-from rxreader.extract import Extraction
-from rxreader.extract import gemini
-from rxreader.extract.run import main, pages_for, run
 from rxreader.data.sources import Page
+from rxreader.extract import Extraction, gemini
+from rxreader.extract.run import main, pages_for, run
 from rxreader.schema import Prescription, RxLine
 
 

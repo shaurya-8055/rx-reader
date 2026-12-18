@@ -6,7 +6,12 @@ from pathlib import Path
 from typing import Literal
 
 from rxreader.catalog import Catalog
-from rxreader.normalize import normalize_drug, normalize_salts, normalize_strength, strength_matches
+from rxreader.normalize import (
+    normalize_drug,
+    normalize_salts,
+    normalize_strength,
+    strength_matches,
+)
 from rxreader.schema import Flag, LineResult, Product, RxLine
 
 _RELEASE = {"sr", "er", "xr", "cr", "mr", "la", "cd"}  # string convention in drug names, not a medical list

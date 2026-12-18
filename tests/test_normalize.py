@@ -1,5 +1,14 @@
 import pytest
-from rxreader.normalize import *
+
+from rxreader.normalize import (
+    normalize_dose,
+    normalize_drug,
+    normalize_duration,
+    normalize_salts,
+    normalize_strength,
+    strength_matches,
+)
+
 
 @pytest.mark.parametrize("raw,want", [
     ("1-0-1", "1-0-1"), ("1 - 0 - 1", "1-0-1"), ("1–0–1", "1-0-1"),

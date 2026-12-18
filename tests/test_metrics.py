@@ -1,4 +1,4 @@
-from rxreader.eval.metrics import *
+from rxreader.eval.metrics import bootstrap_ci, f1, score_page, unsafe_pass
 from rxreader.schema import GoldLine, LineResult, Product, RxLine
 
 G = [GoldLine(drug="Dolo 650", generic="paracetamol", dose_pattern="1-0-1", duration_days=5),

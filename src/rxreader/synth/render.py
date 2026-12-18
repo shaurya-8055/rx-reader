@@ -8,7 +8,14 @@ from rxreader.catalog import Catalog
 from rxreader.data.sources import Crop
 from rxreader.normalize import normalize_dose, normalize_duration, normalize_strength
 from rxreader.schema import RxLine
-from rxreader.synth.vocab import CLINICS, DOSE_WRITTEN, DURATION_WRITTEN, FORM_PREFIX, INSTRUCTIONS, PATIENTS
+from rxreader.synth.vocab import (
+    CLINICS,
+    DOSE_WRITTEN,
+    DURATION_WRITTEN,
+    FORM_PREFIX,
+    INSTRUCTIONS,
+    PATIENTS,
+)
 
 W, H = 900, 1200
 FORMS = ("tablet", "capsule", "syrup", "injection", "drops", "ointment")

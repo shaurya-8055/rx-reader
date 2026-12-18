@@ -4,7 +4,13 @@ from dataclasses import dataclass
 
 from rapidfuzz import fuzz
 
-from rxreader.normalize import normalize_dose, normalize_drug, normalize_salts, normalize_strength, strength_matches
+from rxreader.normalize import (
+    normalize_dose,
+    normalize_drug,
+    normalize_salts,
+    normalize_strength,
+    strength_matches,
+)
 from rxreader.schema import GoldLine, LineResult, RxLine
 
 FIELDS = ("strength", "dose_pattern", "duration_days")

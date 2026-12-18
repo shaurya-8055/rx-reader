@@ -6,7 +6,10 @@ import urllib.request
 from pathlib import Path
 
 from rxreader.extract import Extraction
-from rxreader.extract.local import drug_confidence, load_image  # load_image: same MAX_SIDE thumbnail as local
+from rxreader.extract.local import (  # load_image: same MAX_SIDE thumbnail as local
+    drug_confidence,
+    load_image,
+)
 from rxreader.extract.prompt import PAGE_INSTRUCTION, SYSTEM_PROMPT, parse_output
 
 

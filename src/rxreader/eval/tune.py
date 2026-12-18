@@ -8,6 +8,7 @@ from rxreader.pipeline import needs_review
 from rxreader.records import last_records
 from rxreader.schema import LineResult, PrescriptionResult
 
+
 def choose_tau(points: list[tuple[float, bool]]) -> float:
     """Smallest tau with no incorrect line at confidence >= tau."""
     wrong = [c for c, ok in points if not ok]

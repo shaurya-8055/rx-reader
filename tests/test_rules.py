@@ -3,7 +3,12 @@ from pathlib import Path
 import pytest
 
 from rxreader.catalog import Catalog
-from rxreader.rules import Interaction, apply_rules, load_interactions, load_no_substitute
+from rxreader.rules import (
+    Interaction,
+    apply_rules,
+    load_interactions,
+    load_no_substitute,
+)
 from rxreader.schema import LineResult, Product, RxLine
 
 RULES = Path(__file__).parent.parent / "data" / "rules"

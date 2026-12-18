@@ -11,6 +11,7 @@ from rxreader.records import last_records
 from rxreader.rules import apply_rules, load_interactions, load_no_substitute
 from rxreader.schema import Flag, LineResult, Prescription, PrescriptionResult
 
+
 def NO_AGENT(*_):
     """Resolver for runs without the agent (the demo): lines the matcher cannot settle go to review."""
     return None, 0.0
@@ -41,7 +42,9 @@ def run_pipeline(
 ) -> PrescriptionResult:
     """agent_errors, if given, collects the exception type name of every failed resolver call."""
     if resolver is None:
-        from rxreader.resolver import resolve as resolver  # lazy: pulls in the Gemini SDK
+        from rxreader.resolver import (
+            resolve as resolver,  # lazy: pulls in the Gemini SDK
+        )
     conf = ex.line_conf
     results = []
     for i, line in enumerate(ex.prescription.lines):

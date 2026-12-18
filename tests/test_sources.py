@@ -1,4 +1,3 @@
-import io
 import json
 import random
 from pathlib import Path
@@ -7,7 +6,14 @@ import pytest
 from PIL import Image, ImageDraw
 
 from rxreader.data.gold import load_gold, write_gold_templates
-from rxreader.data.sources import Page, dedupe_pages, load_mirage, load_own, load_split, split_pages
+from rxreader.data.sources import (
+    Page,
+    dedupe_pages,
+    load_mirage,
+    load_own,
+    load_split,
+    split_pages,
+)
 
 
 def make_img(path: Path, seed: int, quality: int | None = None) -> Path:
