@@ -113,3 +113,17 @@ def test_phone_photo_keeps_ink_off_the_edges():
         page = render_page(_long_lines(), rng, FONTS)
         ink = _ink(phone_photo(page, rng))
         assert ink.any() and not (ink[:8].any() or ink[-8:].any() or ink[:, :8].any() or ink[:, -8:].any())
+
+
+def test_pasted_crop_is_trimmed_to_its_ink():
+    from PIL import Image, ImageDraw
+
+    from rxreader.synth.render import fit_crop
+
+    im = Image.new("RGB", (128, 128), (235, 235, 230))  # square crop, word in the middle, wide margins
+    ImageDraw.Draw(im).rectangle((34, 54, 93, 73), fill=(20, 20, 20))  # 60 x 20 px of ink
+    out = fit_crop(im, 40)
+    assert out.height == 40
+    assert 95 <= out.width <= 125  # ink aspect 3:1 plus a small margin (~107 px), not the 40 px square
+    dark = out.convert("L").point(lambda v: 255 if v < 128 else 0).getbbox()
+    assert dark[3] - dark[1] >= 30  # the ink fills most of the height
