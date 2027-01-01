@@ -79,6 +79,19 @@ def _ink_text(page, text, font, xy, ink, slant, rng):
     return x - 10 + (bbox[2] if bbox else 10)
 
 
+def fit_crop(crop: Image.Image, h: int, max_w: int = 380) -> Image.Image:
+    """Trim a word crop to its ink (dataset crops carry wide blank margins), then scale it to height h."""
+    gray = crop.convert("L")
+    hist, half = gray.histogram(), gray.width * gray.height / 2
+    paper = next(v for v in range(256) if sum(hist[: v + 1]) >= half)  # median: the background is most of the crop
+    bbox = gray.point(lambda v: 255 if v < min(200, paper - 40) else 0).getbbox()
+    if bbox:
+        m = max(2, round(0.06 * (bbox[3] - bbox[1])))
+        crop = crop.crop((max(0, bbox[0] - m), max(0, bbox[1] - m),
+                          min(crop.width, bbox[2] + m), min(crop.height, bbox[3] + m)))
+    return crop.resize((min(max_w, max(1, round(crop.width * h / crop.height))), h))
+
+
 def render_page(lines: list[SynthLine], rng: random.Random, fonts: list[Path]) -> Image.Image:
     if len(lines) > 12:
         raise ValueError("at most 12 lines fit on a page")
@@ -115,9 +128,8 @@ def render_page(lines: list[SynthLine], rng: random.Random, fonts: list[Path]) -
         w = line.written
         crop_w = 0
         if line.crop:
-            crop = Image.open(line.crop.image).convert("RGB")
             h = int(row * 0.45)
-            crop = crop.resize((min(380, max(1, round(crop.width * h / crop.height))), h))
+            crop = fit_crop(Image.open(line.crop.image).convert("RGB"), h)
             crop_w = crop.width + 10
         rest = " ".join(v for k in ("dose", "duration", "instructions") if (v := w[k]))
         x2 = 110 + rng.randint(0, 25)

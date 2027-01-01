@@ -54,4 +54,4 @@ A pharmacist-assist demo: suggest structured medicine lines and catalog matches 
 
 ## Licences and credits
 
-Adapter built on Qwen3-VL-2B-Instruct (Apache-2.0). Doctor's Handwritten Prescription BD: ODbL (contains information from that dataset under the Open Database Licence). RxHandBD: CC BY 4.0. Fonts: SIL OFL 1.1.
+Adapter built on Qwen3-VL-2B-Instruct (Apache-2.0). Doctor's Handwritten Prescription BD (Mendeley Data): CC BY 4.0. RxHandBD (Zenodo copy): MIT; also published on Mendeley Data under CC BY 4.0. Fonts: SIL OFL 1.1.
