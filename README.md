@@ -92,7 +92,7 @@ An **unsafe pass** is a line marked `auto` whose matched drug or strength is wro
 
 **Sources**
 
-- Training handwriting: word crops from Doctor's Handwritten Prescription BD and RxHandBD (train splits only; RxHandBD's own test crops are used as the validation words).
+- Training handwriting: word crops from Doctor's Handwritten Prescription BD (Training and Validation parts) and RxHandBD (train split only; RxHandBD's own test crops are used as the validation words).
 - Training page layout: synthetic prescriptions.
 - Dev and test: HMR-65 and MIRAGE's released records (both Indian), plus the owner's own or family prescriptions when consent allows.
 
@@ -146,8 +146,8 @@ Secrets (`GEMINI_API_KEY`, `HF_TOKEN`) come from the environment only.
 ## 🙏 Credits and licences
 
 - Base model: [Qwen/Qwen3-VL-2B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct), Apache-2.0.
-- Doctor's Handwritten Prescription BD ([Mendeley Data](https://data.mendeley.com/datasets/zjjtptvn6f)): ODbL. Contains information from the Doctor's Handwritten Prescription BD dataset, made available under the Open Database Licence (ODbL).
-- RxHandBD ([Mendeley Data](https://data.mendeley.com/datasets/dsb5r6vskg)): CC BY 4.0.
+- Doctor's Handwritten Prescription BD ([Mendeley Data](https://data.mendeley.com/datasets/zjjtptvn6f), version 2): CC BY 4.0 (as stated on the dataset page). Its Training and Validation crops are used for training; its Testing crops are not used.
+- RxHandBD: the copy used is [Zenodo record 18478741](https://zenodo.org/records/18478741) (MIT); the same dataset is on [Mendeley Data](https://data.mendeley.com/datasets/dsb5r6vskg) under CC BY 4.0. Its train split is used for training and its test split as validation words.
 - HMR-65 and MIRAGE (released records, arXiv 2410.09729): licences to be confirmed before publication.
 - Fonts: Kalam, Caveat, Patrick Hand, Indie Flower (SIL Open Font License 1.1; see [`assets/LICENSES.md`](assets/LICENSES.md)).
 - Real images, labels and predictions from these datasets are not redistributed here.

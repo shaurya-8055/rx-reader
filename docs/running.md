@@ -10,7 +10,7 @@ uv run pytest -q
 In pipeline order. Steps marked (owner) need data, keys or GPUs that are not in this repo. Predictions are JSONL files under `preds/`; every command that writes one can be re-run and resumes from it.
 
 1. (owner) Export the catalog with `scripts/export_catalog.sql` to `data/catalog.csv` (real database).
-2. (owner) Put the datasets in `data/raw/` and write the dataset loaders against their layouts in `src/rxreader/data/sources.py` (the BD, RxHandBD, HMR-65 and MIRAGE loaders are stubs until then).
+2. (owner) Put the datasets in `data/raw/` and write the dataset loaders against their layouts in `src/rxreader/data/sources.py` (the BD, RxHandBD and MIRAGE loaders are written; the HMR-65 loader is a stub until its layout is seen).
 3. Split: `uv run python -m rxreader.data.sources` writes `data/splits.json`.
 4. Gold templates: `uv run python -m rxreader.data.gold`, then (owner) label them by hand following [docs/labelling.md](labelling.md).
 5. Synthetic data: `uv run python -m rxreader.synth.build --pages 4000 --val-pages 300`.
