@@ -1,1 +1,6 @@
 salt,source_url
+levothyroxine,https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/021342s028lbl.pdf
+warfarin,https://www.fda.gov/drugs/cder-conversations/setting-and-implementing-standards-narrow-therapeutic-index-drugs
+phenytoin,https://www.fda.gov/media/162779/download
+carbamazepine,https://www.fda.gov/media/162779/download
+lithium,https://www.accessdata.fda.gov/drugsatfda_docs/label/2020/018027s067lbl.pdf

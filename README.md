@@ -68,7 +68,7 @@ flowchart LR
 - **Uncertainty goes to a human.** No match, low confidence, a duplicate salt, a Schedule H1/X drug, a high-severity interaction, or any agent API error: each one sends the line to `review`.
 - **Strength and release-form checks.** The written line is compared with the matched product. A missing strength is flagged when the catalog holds several strengths of that product.
 - **Cheaper same-salt substitutes** are suggested, except for salts on a no-substitution list.
-- **Every rule needs a source.** Rows in `data/rules/*.csv` need a `source_url`, or loading fails. The repo ships header rows only, so no interaction or no-substitution rule is active until sourced rows are added.
+- **Every rule needs a source.** Rows in `data/rules/*.csv` need a `source_url`, or loading fails. The repo ships 16 interaction pairs and 5 no-substitute salts, each sourced from a US FDA label or FDA page and approved by the owner; [docs/rules-review.md](docs/rules-review.md) quotes the supporting sentence for every row. They are US sources, not Indian ones, and FDA treats narrow-therapeutic-index generics as substitutable: the no-substitute list is a cautious app policy, not an FDA rule.
 
 ## 📊 Evaluation
 

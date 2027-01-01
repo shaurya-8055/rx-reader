@@ -97,8 +97,10 @@ def test_loaders_normalise_and_header_only_is_empty(tmp_path):
     (tmp_path / "n.csv").write_text("salt,source_url\n SaltA ,http://x\n")
     assert load_interactions(tmp_path / "i.csv") == [Interaction("salta", "saltb", "info", "http://x")]
     assert load_no_substitute(tmp_path / "n.csv") == {"salta"}
-    assert load_interactions(RULES / "interactions.csv") == []
-    assert load_no_substitute(RULES / "no_substitute.csv") == set()
+    (tmp_path / "hi.csv").write_text("salt_a,salt_b,severity,source_url\n")
+    (tmp_path / "hn.csv").write_text("salt,source_url\n")
+    assert load_interactions(tmp_path / "hi.csv") == []
+    assert load_no_substitute(tmp_path / "hn.csv") == set()
 
 
 def _mm(drug, strength, product):
@@ -183,3 +185,11 @@ def test_written_strength_tokens_do_not_backtrack():
         assert rx.findall(name) == []
     assert [m[1] + (m[2] or "") for m in rx.finditer("dolo 650.")] == ["650"]
     assert [m[1] + (m[2] or "") for m in rx.finditer("x 2.5mg")] == ["2.5mg"]
+
+
+def test_shipped_rules_load_and_every_row_is_sourced():
+    inter = load_interactions(RULES / "interactions.csv")
+    no_sub = load_no_substitute(RULES / "no_substitute.csv")
+    assert inter and no_sub
+    assert all(r.source_url.startswith("https://") for r in inter)
+    assert {"clopidogrel", "omeprazole"} <= {s for r in inter for s in (r.salt_a, r.salt_b)}
