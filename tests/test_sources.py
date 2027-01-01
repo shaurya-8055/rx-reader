@@ -9,8 +9,10 @@ from rxreader.data.gold import load_gold, write_gold_templates
 from rxreader.data.sources import (
     Page,
     dedupe_pages,
+    load_bd_crops,
     load_mirage,
     load_own,
+    load_rxhandbd,
     load_split,
     split_pages,
 )
@@ -141,3 +143,34 @@ def test_load_mirage_reads_images_only(tmp_path):
     pages = load_mirage(root)
     assert [p.page_id for p in pages] == ["mirage_B2", "mirage_a1"]
     assert all(p.source == "mirage" and p.known_drugs == [] for p in pages)
+
+
+def _labels(path: Path, header: str, rows: list[str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join([header, *rows]) + "\n")
+
+
+def test_load_bd_crops_reads_layout(tmp_path):
+    root = tmp_path / "bd"
+    for part, name in (("Training", "training"), ("Validation", "validation"), ("Testing", "testing")):
+        (root / "Dataset" / part / f"{name}_words").mkdir(parents=True)
+        make_img(root / "Dataset" / part / f"{name}_words" / "0.png", 1)
+        _labels(root / "Dataset" / part / f"{name}_labels.csv", "IMAGE,MEDICINE_NAME,GENERIC_NAME", [f"0.png,Napa {name},Paracetamol"])
+    (root / "Dataset.zip").write_text("zip")
+    crops = sorted(load_bd_crops(root), key=lambda c: c.text)
+    assert [(c.text, c.generic, c.split) for c in crops] == [
+        ("Napa testing", "Paracetamol", "test"), ("Napa training", "Paracetamol", "train"), ("Napa validation", "Paracetamol", "train")]
+    assert all(c.image.exists() for c in crops)
+
+
+def test_load_rxhandbd_keeps_its_split(tmp_path):
+    root = tmp_path / "rxhandbd"
+    (root / "Train_Set").mkdir(parents=True)
+    (root / "Test_Set").mkdir()
+    make_img(root / "Train_Set" / "P1116.jpg", 1, quality=90)
+    make_img(root / "Test_Set" / "P0001.jpg", 2, quality=90)
+    _labels(root / "Train_Label.csv", "Images,Text", ["P1116.jpg,Clavusef sw "])
+    _labels(root / "Test_Labels.csv", "Images,Text", ["P0001.jpg,Nexcital"])
+    crops = sorted(load_rxhandbd(root), key=lambda c: c.split)
+    assert [(c.text, c.generic, c.split, c.image.name) for c in crops] == [
+        ("Nexcital", None, "test", "P0001.jpg"), ("Clavusef sw", None, "train", "P1116.jpg")]

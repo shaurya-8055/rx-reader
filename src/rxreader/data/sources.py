@@ -1,4 +1,5 @@
 import argparse
+import csv
 import json
 import random
 from collections import Counter
@@ -55,12 +56,32 @@ def load_mirage(root: Path) -> list[Page]:
     return [Page("mirage_" + p.stem, "mirage", p, []) for p in _images(root)]
 
 
+def _rows(path: Path) -> list[dict[str, str]]:
+    with path.open(newline="", encoding="utf-8-sig") as f:
+        return list(csv.DictReader(f))
+
+
 def load_bd_crops(root: Path) -> list[Crop]:
-    _blocked("load_bd_crops", root)
+    """Doctor's Handwritten Prescription BD: <Part>/<part>_words/*.png + <part>_labels.csv.
+
+    Training and Validation are used for training; Testing is kept as the held-out split.
+    """
+    crops: list[Crop] = []
+    for labels in sorted(root.rglob("*_labels.csv")):
+        part = labels.name.removesuffix("_labels.csv")  # training / validation / testing
+        words = labels.parent / f"{part}_words"
+        split = "test" if part == "testing" else "train"
+        crops += [Crop(words / r["IMAGE"], r["MEDICINE_NAME"].strip(), r["GENERIC_NAME"].strip() or None, split)
+                  for r in _rows(labels)]
+    return crops
 
 
 def load_rxhandbd(root: Path) -> list[Crop]:
-    _blocked("load_rxhandbd", root)
+    """RxHandBD: Train_Set/ + Train_Label.csv and Test_Set/ + Test_Labels.csv (columns Images, Text)."""
+    crops: list[Crop] = []
+    for labels, folder, split in (("Train_Label.csv", "Train_Set", "train"), ("Test_Labels.csv", "Test_Set", "test")):
+        crops += [Crop(root / folder / r["Images"], r["Text"].strip(), None, split) for r in _rows(root / labels)]
+    return crops
 
 
 def load_own(root: Path) -> list[Page]:
