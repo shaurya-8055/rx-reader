@@ -1,1 +1,17 @@
 salt_a,salt_b,severity,source_url
+clopidogrel,omeprazole,high,https://www.accessdata.fda.gov/drugsatfda_docs/label/2022/020839s078lbl.pdf
+clopidogrel,esomeprazole,high,https://www.accessdata.fda.gov/drugsatfda_docs/label/2022/020839s078lbl.pdf
+simvastatin,clarithromycin,high,https://www.accessdata.fda.gov/drugsatfda_docs/label/2020/019766s101lbl.pdf
+simvastatin,erythromycin,high,https://www.accessdata.fda.gov/drugsatfda_docs/label/2020/019766s101lbl.pdf
+sildenafil,nitroglycerin,high,https://www.accessdata.fda.gov/drugsatfda_docs/label/2023/021845s025lbl.pdf
+sildenafil,isosorbide mononitrate,high,https://www.accessdata.fda.gov/drugsatfda_docs/label/2023/021845s025lbl.pdf
+warfarin,aspirin,info,https://www.accessdata.fda.gov/drugsatfda_docs/label/2017/009218s118lbl.pdf
+warfarin,clopidogrel,info,https://www.accessdata.fda.gov/drugsatfda_docs/label/2017/009218s118lbl.pdf
+warfarin,diclofenac,info,https://www.accessdata.fda.gov/drugsatfda_docs/label/2017/009218s118lbl.pdf
+warfarin,ibuprofen,info,https://www.accessdata.fda.gov/drugsatfda_docs/label/2017/009218s118lbl.pdf
+lithium,indomethacin,high,https://www.accessdata.fda.gov/drugsatfda_docs/label/2020/018027s067lbl.pdf
+lithium,piroxicam,high,https://www.accessdata.fda.gov/drugsatfda_docs/label/2020/018027s067lbl.pdf
+spironolactone,indomethacin,high,https://www.accessdata.fda.gov/drugsatfda_docs/label/2014/012151s072lbl.pdf
+allopurinol,azathioprine,info,https://www.accessdata.fda.gov/drugsatfda_docs/label/2022/016084s049lbl.pdf
+tramadol,trazodone,high,https://www.accessdata.fda.gov/drugsatfda_docs/label/2016/020281s036s038lbl.pdf
+tramadol,mirtazapine,high,https://www.accessdata.fda.gov/drugsatfda_docs/label/2016/020281s036s038lbl.pdf
